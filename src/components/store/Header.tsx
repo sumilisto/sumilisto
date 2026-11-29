@@ -53,13 +53,13 @@ export const Header: React.FC<HeaderProps> = ({ bcvRate = 880.12 }) => {
 
       {/* Header principal */}
       <header className="sticky top-0 z-30 bg-brand text-white shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-4">
           {/* Logo de Sumilisto */}
           <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
             <img
               src={theme.logoUrl || "/logo.png"}
               alt="Sumi"
-              className="h-9 sm:h-11 w-auto max-w-[140px] sm:max-w-[180px] object-contain group-hover:scale-105 transition-transform"
+              className="h-8 sm:h-9 w-auto max-w-[130px] sm:max-w-[160px] object-contain group-hover:scale-105 transition-transform"
             />
           </Link>
 
@@ -68,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({ bcvRate = 880.12 }) => {
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="w-full h-11 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white/90 border border-white/20 flex items-center justify-between text-sm transition-all focus:outline-none focus:ring-2 focus:ring-white/40"
+              className="w-full h-10 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white/90 border border-white/20 flex items-center justify-between text-sm transition-all focus:outline-none focus:ring-2 focus:ring-white/40"
             >
               <div className="flex items-center gap-2.5">
                 <Search className="w-4 h-4 text-white/70" />
@@ -87,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({ bcvRate = 880.12 }) => {
               type="button"
               onClick={() => setIsSearchOpen(true)}
               aria-label="Abrir buscador"
-              className="sm:hidden w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white touch-target transition-colors"
+              className="sm:hidden w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white touch-target transition-colors"
             >
               <Search className="w-5 h-5" />
             </button>
@@ -99,7 +99,7 @@ export const Header: React.FC<HeaderProps> = ({ bcvRate = 880.12 }) => {
               rel="noopener noreferrer"
               aria-label="Instagram @sumilisto_"
               title="Instagram @sumilisto_"
-              className="w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-all hover:scale-105"
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-all hover:scale-105"
             >
               <Instagram className="w-5 h-5 text-white" />
             </a>
@@ -110,9 +110,9 @@ export const Header: React.FC<HeaderProps> = ({ bcvRate = 880.12 }) => {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Contactar por WhatsApp"
-              className="hidden md:flex items-center gap-2 h-11 px-3.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-semibold text-sm transition-colors shadow-sm"
+              className="hidden md:flex items-center gap-2 h-10 px-3.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-semibold text-sm transition-colors shadow-sm"
             >
-              <WhatsAppIcon className="w-5 h-5" />
+              <WhatsAppIcon className="w-4 h-4" />
               <span>Atención WhatsApp</span>
             </a>
 
@@ -121,10 +121,10 @@ export const Header: React.FC<HeaderProps> = ({ bcvRate = 880.12 }) => {
               href="/carrito"
               aria-label="Ver carrito de compras"
               className={cn(
-                "h-11 rounded-xl transition-all active:scale-95 touch-target flex items-center gap-2 text-sm",
+                "h-10 rounded-xl transition-all active:scale-95 touch-target flex items-center gap-2 text-sm",
                 itemCount > 0
                   ? "relative bg-white text-brand hover:bg-emerald-50 font-bold px-3 sm:px-4 shadow-md"
-                  : "w-11 sm:w-auto px-0 sm:px-3.5 justify-center sm:justify-start bg-white/10 hover:bg-white/20 text-white font-medium"
+                  : "w-10 sm:w-auto px-0 sm:px-3.5 justify-center sm:justify-start bg-white/10 hover:bg-white/20 text-white font-medium"
               )}
             >
               <ShoppingBag className={cn("w-5 h-5", itemCount > 0 ? "text-brand" : "text-white")} />
