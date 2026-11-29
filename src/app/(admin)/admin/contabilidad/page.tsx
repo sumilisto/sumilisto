@@ -662,13 +662,13 @@ export default function AdminContabilidadPage() {
 
           {/* Buscador */}
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar cliente, #SUMI, ref..."
-              className="pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-emerald-600 w-44 sm:w-60 shadow-2xs"
+              className="pl-10 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-emerald-600 w-44 sm:w-60 shadow-2xs"
             />
           </div>
         </div>
