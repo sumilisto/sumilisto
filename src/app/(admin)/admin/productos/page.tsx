@@ -356,12 +356,6 @@ export default function AdminProductosPage() {
     color: "",
     presentacion: "Unidad",
     stock: "100",
-    costo_mayor_usd: "",
-    costo_gran_mayor_usd: "",
-    precio_mayor_usd: "",
-    min_mayor: "20",
-    precio_gran_mayor_usd: "",
-    min_gran_mayor: "50",
   });
 
   useEffect(() => {
@@ -1006,15 +1000,8 @@ export default function AdminProductosPage() {
 
     setSavingVariant(true);
     try {
-      const parsedCostoMayor = editVariantForm.costo_mayor_usd !== "" && editVariantForm.costo_mayor_usd !== null
-        ? Number(editVariantForm.costo_mayor_usd)
-        : null;
-      const parsedCostoGranMayor = editVariantForm.costo_gran_mayor_usd !== "" && editVariantForm.costo_gran_mayor_usd !== null
-        ? Number(editVariantForm.costo_gran_mayor_usd)
-        : null;
-
       if (editingVariantId) {
-        // Actualizar SKU existente
+        // Actualizar SKU existente (sin sobreescribir precios existentes)
         const res = await fetch(`/api/variants/${editingVariantId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -1023,18 +1010,12 @@ export default function AdminProductosPage() {
             color: editVariantForm.color.trim(),
             presentacion: editVariantForm.presentacion,
             stock: Number(editVariantForm.stock),
-            costo_mayor_usd: parsedCostoMayor,
-            costo_gran_mayor_usd: parsedCostoGranMayor,
-            precio_mayor_usd: Number(editVariantForm.precio_mayor_usd),
-            min_mayor: Number(editVariantForm.min_mayor),
-            precio_gran_mayor_usd: Number(editVariantForm.precio_gran_mayor_usd),
-            min_gran_mayor: Number(editVariantForm.min_gran_mayor),
           }),
         });
         if (!res.ok) throw new Error("Error al actualizar SKU");
         showToast(`SKU ${editVariantForm.sku} actualizado con éxito`);
       } else {
-        // Crear nuevo SKU para este producto
+        // Crear nuevo SKU para este producto heredando precios base
         const res = await fetch("/api/variants", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1044,12 +1025,12 @@ export default function AdminProductosPage() {
             color: editVariantForm.color.trim(),
             presentacion: editVariantForm.presentacion || editingProduct.unidadVenta || "Unidad",
             stock: Number(editVariantForm.stock) || 0,
-            costo_mayor_usd: parsedCostoMayor,
-            costo_gran_mayor_usd: parsedCostoGranMayor,
-            precio_mayor_usd: Number(editVariantForm.precio_mayor_usd) || 0,
-            min_mayor: Number(editVariantForm.min_mayor) || 1,
-            precio_gran_mayor_usd: Number(editVariantForm.precio_gran_mayor_usd) || 0,
-            min_gran_mayor: Number(editVariantForm.min_gran_mayor) || 5,
+            costo_mayor_usd: editingProduct.costoMayorUsd ?? null,
+            costo_gran_mayor_usd: editingProduct.costoGranMayorUsd ?? null,
+            precio_mayor_usd: Number(editingProduct.precioMayorUsd) || 0,
+            min_mayor: Number(editingProduct.minMayor) || 1,
+            precio_gran_mayor_usd: Number(editingProduct.precioGranMayorUsd) || 0,
+            min_gran_mayor: Number(editingProduct.minGranMayor) || 5,
           }),
         });
         if (!res.ok) throw new Error("Error al crear nuevo SKU");
@@ -2996,12 +2977,12 @@ export default function AdminProductosPage() {
                       </div>
                     </div>
 
-                    {/* Aviso informativo: costos y precios se configuran por variante */}
+                    {/* Aviso informativo: variantes y SKUs */}
                     <div className="p-3 rounded-2xl bg-amber-50/60 border border-amber-200 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <DollarSign className="w-4 h-4 text-amber-700 shrink-0" />
+                        <Package className="w-4 h-4 text-amber-700 shrink-0" />
                         <span>
-                          Los costos de compra, precios de venta y márgenes se configuran directamente por cada SKU en la pestaña <strong>2. Variantes &amp; SKUs</strong> o en la tabla exterior.
+                          Los códigos SKU, colores, presentación y stock disponible se configuran en la pestaña <strong>2. Variantes &amp; SKUs</strong>.
                         </span>
                       </div>
                       <button
@@ -3026,7 +3007,7 @@ export default function AdminProductosPage() {
                           SKUs y Variantes Registradas ({(editingProduct.variantes || []).length})
                         </h4>
                         <p className="text-[11px] text-slate-500">
-                          Administra todos los SKUs, stock disponible y precios Mayor y Gran Mayor.
+                          Administra los códigos SKU, variantes, presentación y stock disponible.
                         </p>
                       </div>
 
@@ -3041,12 +3022,6 @@ export default function AdminProductosPage() {
                               sku: `${editingProduct.sku}-${(editingProduct.variantes || []).length + 1}`,
                               presentacion: editingProduct.unidadVenta || "Unidad",
                               stock: "100",
-                              costo_mayor_usd: editingProduct.costoMayorUsd ? String(editingProduct.costoMayorUsd) : "",
-                              costo_gran_mayor_usd: editingProduct.costoGranMayorUsd ? String(editingProduct.costoGranMayorUsd) : "",
-                              precio_mayor_usd: editingProduct.precioMayorUsd ? String(editingProduct.precioMayorUsd) : "",
-                              min_mayor: String(editingProduct.minMayor || 1),
-                              precio_gran_mayor_usd: editingProduct.precioGranMayorUsd ? String(editingProduct.precioGranMayorUsd) : "",
-                              min_gran_mayor: String(editingProduct.minGranMayor || 5),
                             });
                           }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-brand text-white hover:bg-brand-hover shadow-xs active:scale-95 transition-all self-start sm:self-auto"
@@ -3135,157 +3110,6 @@ export default function AdminProductosPage() {
                           </div>
                         </div>
 
-                        {/* Precios Mayor y Gran Mayor */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-black uppercase text-slate-700">
-                                Nivel 1: Venta al Mayor
-                              </span>
-                              {editVariantForm.costo_mayor_usd && editVariantForm.precio_mayor_usd && parseFloat(editVariantForm.precio_mayor_usd) > 0 && (() => {
-                                const m = Math.round((1 - (parseFloat(editVariantForm.costo_mayor_usd) / parseFloat(editVariantForm.precio_mayor_usd))) * 100);
-                                return m > 0 ? (
-                                  <span className="text-[10px] font-black text-blue-700 bg-blue-100/90 px-2 py-0.5 rounded-full border border-blue-200">
-                                    +{m}% ganancia
-                                  </span>
-                                ) : null;
-                              })()}
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-2">
-                              <div>
-                                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Costo ($ USD)</label>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={editVariantForm.costo_mayor_usd}
-                                  onChange={(e) => {
-                                    setEditVariantForm({ ...editVariantForm, costo_mayor_usd: e.target.value });
-                                  }}
-                                  placeholder="0.00"
-                                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-amber-50/40 font-bold text-xs text-slate-900"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Mínimo (u.) *</label>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  value={editVariantForm.min_mayor}
-                                  onChange={(e) => setEditVariantForm({ ...editVariantForm, min_mayor: e.target.value })}
-                                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-bold text-xs"
-                                  required
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Precio ($) *</label>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={editVariantForm.precio_mayor_usd}
-                                  onChange={(e) => setEditVariantForm({ ...editVariantForm, precio_mayor_usd: e.target.value })}
-                                  placeholder="22.75"
-                                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-black text-xs text-slate-900"
-                                  required
-                                />
-                              </div>
-                            </div>
-
-                            {editVariantForm.costo_mayor_usd && parseFloat(editVariantForm.costo_mayor_usd) > 0 && (
-                              <div className="flex items-center gap-1 pt-1 border-t border-slate-200/60">
-                                <span className="text-[10px] font-bold text-slate-500 mr-1">Margen rápido:</span>
-                                {["15", "20", "25", "30", "35"].map((pct) => (
-                                  <button
-                                    key={pct}
-                                    type="button"
-                                    onClick={() => {
-                                      const p = computePvpFromFactor(editVariantForm.costo_mayor_usd, pct);
-                                      if (p) setEditVariantForm({ ...editVariantForm, precio_mayor_usd: p });
-                                    }}
-                                    className="px-2 py-0.5 rounded text-[10px] font-bold bg-white border border-slate-200 hover:border-brand hover:text-brand hover:bg-emerald-50 transition-colors shadow-2xs"
-                                  >
-                                    {pct}%
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-black uppercase text-emerald-950">
-                                Nivel 2: Gran Mayor (Volumen)
-                              </span>
-                              {editVariantForm.costo_gran_mayor_usd && editVariantForm.precio_gran_mayor_usd && parseFloat(editVariantForm.precio_gran_mayor_usd) > 0 && (() => {
-                                const m = Math.round((1 - (parseFloat(editVariantForm.costo_gran_mayor_usd) / parseFloat(editVariantForm.precio_gran_mayor_usd))) * 100);
-                                return m > 0 ? (
-                                  <span className="text-[10px] font-black text-emerald-800 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-300">
-                                    +{m}% ganancia
-                                  </span>
-                                ) : null;
-                              })()}
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-2">
-                              <div>
-                                <label className="block text-[10px] font-bold text-emerald-800 mb-0.5">Costo GM ($)</label>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={editVariantForm.costo_gran_mayor_usd}
-                                  onChange={(e) => {
-                                    setEditVariantForm({ ...editVariantForm, costo_gran_mayor_usd: e.target.value });
-                                  }}
-                                  placeholder="0.00"
-                                  className="w-full h-8 px-2 rounded-lg border border-emerald-300 bg-white font-bold text-xs text-emerald-950"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[10px] font-bold text-emerald-800 mb-0.5">Mínimo GM *</label>
-                                <input
-                                  type="number"
-                                  min="2"
-                                  value={editVariantForm.min_gran_mayor}
-                                  onChange={(e) => setEditVariantForm({ ...editVariantForm, min_gran_mayor: e.target.value })}
-                                  className="w-full h-8 px-2 rounded-lg border border-emerald-300 bg-white font-bold text-xs text-emerald-950"
-                                  required
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[10px] font-bold text-emerald-800 mb-0.5">Precio GM ($) *</label>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={editVariantForm.precio_gran_mayor_usd}
-                                  onChange={(e) => setEditVariantForm({ ...editVariantForm, precio_gran_mayor_usd: e.target.value })}
-                                  placeholder="19.50"
-                                  className="w-full h-8 px-2 rounded-lg border border-emerald-300 bg-white font-black text-xs text-emerald-900"
-                                  required
-                                />
-                              </div>
-                            </div>
-
-                            {editVariantForm.costo_gran_mayor_usd && parseFloat(editVariantForm.costo_gran_mayor_usd) > 0 && (
-                              <div className="flex items-center gap-1 pt-1 border-t border-emerald-200">
-                                <span className="text-[10px] font-bold text-emerald-800 mr-1">Margen rápido:</span>
-                                {["10", "15", "20", "25"].map((pct) => (
-                                  <button
-                                    key={pct}
-                                    type="button"
-                                    onClick={() => {
-                                      const p = computePvpFromFactor(editVariantForm.costo_gran_mayor_usd, pct);
-                                      if (p) setEditVariantForm({ ...editVariantForm, precio_gran_mayor_usd: p });
-                                    }}
-                                    className="px-2 py-0.5 rounded text-[10px] font-bold bg-white border border-emerald-300 hover:border-emerald-600 hover:text-emerald-800 transition-colors shadow-2xs"
-                                  >
-                                    {pct}%
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
                         <div className="flex justify-end gap-2 pt-1">
                           <button
                             type="button"
@@ -3328,49 +3152,10 @@ export default function AdminProductosPage() {
                                   · {v.presentacion}
                                 </span>
                               )}
-                              {(() => {
-                                const cMayor = v.costoMayorUsd ?? editingProduct.costoMayorUsd;
-                                const pMayor = v.precioMayorUsd;
-                                if (cMayor && pMayor && pMayor > 0) {
-                                  const margin = Math.round((1 - (cMayor / pMayor)) * 100);
-                                  if (margin > 0) {
-                                    return (
-                                      <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 font-black text-[10px]">
-                                        +{margin}% Mayor
-                                      </span>
-                                    );
-                                  }
-                                }
-                                return null;
-                              })()}
-                              {(() => {
-                                const cGm = v.costoGranMayorUsd ?? editingProduct.costoGranMayorUsd;
-                                const pGm = v.precioGranMayorUsd;
-                                if (cGm && pGm && pGm > 0) {
-                                  const marginGm = Math.round((1 - (cGm / pGm)) * 100);
-                                  if (marginGm > 0) {
-                                    return (
-                                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-black text-[10px]">
-                                        +{marginGm}% GM
-                                      </span>
-                                    );
-                                  }
-                                }
-                                return null;
-                              })()}
                             </div>
 
                             <div className="text-[11px] text-slate-600 flex items-center gap-2.5 flex-wrap">
                               <span>Stock: <strong className="text-slate-800">{v.stock}</strong> u.</span>
-                              {(v.costoMayorUsd !== undefined && v.costoMayorUsd !== null) || (editingProduct.costoMayorUsd !== undefined && editingProduct.costoMayorUsd !== null) ? (
-                                <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200/80 font-bold">
-                                  Costo: {formatUsd(v.costoMayorUsd ?? editingProduct.costoMayorUsd ?? 0)}
-                                </span>
-                              ) : null}
-                              <span>Mayor: <strong className="text-slate-800">{formatUsd(v.precioMayorUsd || 0)}</strong> (min {v.minMayor})</span>
-                              {v.precioGranMayorUsd ? (
-                                <span>Gran Mayor: <strong className="text-emerald-700">{formatUsd(v.precioGranMayorUsd)}</strong> (min {v.minGranMayor})</span>
-                              ) : null}
                             </div>
                           </div>
 
@@ -3385,12 +3170,6 @@ export default function AdminProductosPage() {
                                   sku: v.sku,
                                   presentacion: v.presentacion || editingProduct.unidadVenta || "Unidad",
                                   stock: String(v.stock),
-                                  costo_mayor_usd: v.costoMayorUsd !== undefined && v.costoMayorUsd !== null ? String(v.costoMayorUsd) : (editingProduct.costoMayorUsd ? String(editingProduct.costoMayorUsd) : ""),
-                                  costo_gran_mayor_usd: v.costoGranMayorUsd !== undefined && v.costoGranMayorUsd !== null ? String(v.costoGranMayorUsd) : (editingProduct.costoGranMayorUsd ? String(editingProduct.costoGranMayorUsd) : ""),
-                                  precio_mayor_usd: v.precioMayorUsd ? String(v.precioMayorUsd) : "",
-                                  min_mayor: String(v.minMayor || 1),
-                                  precio_gran_mayor_usd: v.precioGranMayorUsd ? String(v.precioGranMayorUsd) : "",
-                                  min_gran_mayor: String(v.minGranMayor || 5),
                                 });
                               }}
                               className="py-1 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold"
