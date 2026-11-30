@@ -10,7 +10,7 @@ import {
   CheckCircle2, AlertCircle, Edit3, Eye, ArrowUpRight, DollarSign,
   Layers, Palette, Sparkles, RefreshCw, X, TrendingUp, Save,
   AlertTriangle, Check, ExternalLink, HelpCircle, ArrowRight,
-  Trash2, Settings
+  Trash2, Settings, Receipt
 } from "lucide-react";
 import { useTheme } from "@/lib/theme/ThemeContext";
 
@@ -33,7 +33,7 @@ function getMarginPctFromFactor(factorStr: string): number | null {
   return null;
 }
 
-// Calcula el PVP dividiendo el Costo entre el Factor Divisor o según el % de ganancia
+// Calcula el PVP considerando Costo ÷ Factor + 16% IVA (con Crédito Fiscal contemplado)
 function computePvpFromFactor(costStr: string, factorStr: string): string {
   const cost = parseFloat(String(costStr).replace(",", "."));
   if (isNaN(cost) || cost <= 0) return "";
@@ -42,18 +42,59 @@ function computePvpFromFactor(costStr: string, factorStr: string): string {
   const num = parseFloat(clean);
   if (isNaN(num) || num <= 0) return "";
 
-  // Caso 1: Ingreso como porcentaje de ganancia directo (ej. 20 -> 20% ganancia, divisor 0.80; 15 -> 15% ganancia, divisor 0.85)
+  let divisor = 1;
+  // Caso 1: Ingreso como porcentaje de ganancia directo (ej. 30 -> 30% ganancia, divisor 0.70; 20 -> 20% ganancia, divisor 0.80)
   if (num >= 1 && num < 100) {
-    const divisor = (100 - num) / 100;
-    return (cost / divisor).toFixed(2);
+    divisor = (100 - num) / 100;
+  } else if (num > 0 && num < 1) {
+    divisor = num;
+  } else {
+    return "";
   }
 
-  // Caso 2: Ingreso como factor divisor decimal directo (ej. 0.80 -> 20% ganancia; 0.85 -> 15% ganancia; 0.70 -> 30% ganancia)
-  if (num > 0 && num < 1) {
-    return (cost / num).toFixed(2);
+  // Base Imponible de Venta (Neto antes de IVA)
+  const neto = cost / divisor;
+  // PVP con 16% IVA contemplado: (Costo ÷ Factor) × 1.16
+  const pvp = neto * 1.16;
+  return pvp.toFixed(2);
+}
+
+// Desglose fiscal completo: Base Imponible, Débito Fiscal, Crédito Fiscal y Ganancia
+export function computeFiscalBreakdown(costStr: string, factorStr: string, pvpStr?: string) {
+  const cost = parseFloat(String(costStr).replace(",", ".")) || 0;
+  const clean = String(factorStr).replace("%", "").replace(",", ".").trim();
+  const num = parseFloat(clean);
+  let divisor = 0.70;
+  if (!isNaN(num) && num >= 1 && num < 100) {
+    divisor = (100 - num) / 100;
+  } else if (!isNaN(num) && num > 0 && num < 1) {
+    divisor = num;
   }
 
-  return "";
+  // Si se ingresó PVP explícito, la base neta es pvp / 1.16
+  const customPvp = pvpStr ? parseFloat(String(pvpStr).replace(",", ".")) : 0;
+  const neto = (customPvp && customPvp > 0)
+    ? customPvp / 1.16
+    : (cost > 0 && divisor > 0 ? cost / divisor : 0);
+
+  const pvp = (customPvp && customPvp > 0) ? customPvp : neto * 1.16;
+  const creditoFiscal = cost * 0.16; // 16% pagado al proveedor en compra
+  const debitoFiscal = neto * 0.16;  // 16% generado en la venta
+  const ivaSeniat = Math.max(0, debitoFiscal - creditoFiscal); // A enterar al SENIAT con Crédito Fiscal descontado
+  const profitFactura = Math.max(0, neto - cost); // En factura fiscal, se entera el IVA al SENIAT y queda el margen neto
+  const profitNota = Math.max(0, pvp - cost);     // En nota de entrega, el 16% de IVA se retiene 100% como ganancia en caja
+
+  return {
+    cost,
+    divisor,
+    neto,
+    pvp,
+    creditoFiscal,
+    debitoFiscal,
+    ivaSeniat,
+    profitFactura,
+    profitNota,
+  };
 }
 
 export const ProductMatrix: React.FC<ProductMatrixProps> = ({
@@ -497,11 +538,13 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
 
     const cM = variant.costoMayorUsd !== undefined && variant.costoMayorUsd !== null ? Number(variant.costoMayorUsd) : 0;
     const pM = variant.precioMayorUsd !== undefined && variant.precioMayorUsd !== null ? Number(variant.precioMayorUsd) : 0;
-    const initFactorM = pM > 0 && cM > 0 ? (cM / pM).toFixed(2) : "";
+    const netoM = pM > 0 ? pM / 1.16 : 0;
+    const initFactorM = netoM > 0 && cM > 0 ? (cM / netoM).toFixed(2) : "";
 
     const cGM = variant.costoGranMayorUsd !== undefined && variant.costoGranMayorUsd !== null ? Number(variant.costoGranMayorUsd) : 0;
     const pGM = variant.precioGranMayorUsd !== undefined && variant.precioGranMayorUsd !== null ? Number(variant.precioGranMayorUsd) : 0;
-    const initFactorGM = pGM > 0 && cGM > 0 ? (cGM / pGM).toFixed(2) : "";
+    const netoGM = pGM > 0 ? pGM / 1.16 : 0;
+    const initFactorGM = netoGM > 0 && cGM > 0 ? (cGM / netoGM).toFixed(2) : "";
 
     setVariantEditForm({
       sku: variant.sku || "",
@@ -1222,15 +1265,17 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                                     {variants.map((variant) => {
                                       const costM = variant.costoMayorUsd || 0;
                                       const sellM = variant.precioMayorUsd || 0;
+                                      const netoM = sellM > 0 ? sellM / 1.16 : 0;
                                       const profitM = Math.round((sellM - costM) * 100) / 100;
-                                      const marginPctM = sellM > 0 && costM > 0
-                                        ? Math.round(((sellM - costM) / sellM) * 100)
+                                      const marginPctM = netoM > 0 && costM > 0
+                                        ? Math.round(((netoM - costM) / netoM) * 100)
                                         : 0;
 
                                       const costGM = variant.costoGranMayorUsd || 0;
                                       const sellGM = variant.precioGranMayorUsd || 0;
-                                      const marginPctGM = sellGM > 0 && costGM > 0
-                                        ? Math.round(((sellGM - costGM) / sellGM) * 100)
+                                      const netoGM = sellGM > 0 ? sellGM / 1.16 : 0;
+                                      const marginPctGM = netoGM > 0 && costGM > 0
+                                        ? Math.round(((netoGM - costGM) / netoGM) * 100)
                                         : 0;
 
                                       return (
@@ -1420,12 +1465,12 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
 
               {/* Bloque de Costos y Factores de Ganancia */}
               <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-amber-200/80 pb-2">
                   <span className="font-black text-amber-900 text-xs flex items-center gap-1.5">
-                    <DollarSign className="w-3.5 h-3.5" /> Estructura de Costos &amp; Factor de Ganancia
+                    <DollarSign className="w-3.5 h-3.5" /> Estructura de Costos, IVA y Crédito Fiscal
                   </span>
-                  <span className="text-[10px] text-amber-800 font-bold bg-amber-100/80 px-2 py-0.5 rounded-md">
-                    Fórmula: Costo ÷ Factor = PVP
+                  <span className="text-[10px] text-amber-900 font-extrabold bg-amber-100/90 px-2.5 py-0.5 rounded-lg border border-amber-300/80 self-start sm:self-auto">
+                    Fórmula: (Costo ÷ Factor) × 1.16 IVA = PVP
                   </span>
                 </div>
 
@@ -1520,6 +1565,50 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                       />
                     </div>
                   </div>
+
+                  {/* Desglose Fiscal Mayor */}
+                  {(() => {
+                    const b = computeFiscalBreakdown(variantEditForm.costoMayorUsd, variantEditForm.factorMayor, variantEditForm.precioMayorUsd);
+                    if (b.cost <= 0) return null;
+                    return (
+                      <div className="p-2.5 rounded-xl bg-white/95 border border-amber-300/80 text-[10px] space-y-1.5 shadow-2xs">
+                        <div className="flex items-center justify-between text-amber-950 font-bold border-b border-amber-100 pb-1">
+                          <span className="flex items-center gap-1 font-black text-amber-900">
+                            <Receipt className="w-3.5 h-3.5 text-amber-700" /> Desglose Fiscal Mayor (Base Imponible &amp; IVA 16%)
+                          </span>
+                          <span className="text-[10px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-black">
+                            PVP con IVA: ${b.pvp.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-slate-600">
+                          <div className="bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+                            <span className="text-[9px] text-slate-500 block font-bold">Base Imponible:</span>
+                            <strong className="text-slate-900 text-xs">${b.neto.toFixed(2)}</strong>
+                          </div>
+                          <div className="bg-emerald-50/70 p-1.5 rounded-lg border border-emerald-200">
+                            <span className="text-[9px] text-emerald-800 block font-bold">Crédito Fiscal (16% compra):</span>
+                            <strong className="text-emerald-800 text-xs">+${b.creditoFiscal.toFixed(2)}</strong>
+                          </div>
+                          <div className="bg-blue-50/70 p-1.5 rounded-lg border border-blue-200">
+                            <span className="text-[9px] text-blue-800 block font-bold">Débito Fiscal (16% venta):</span>
+                            <strong className="text-blue-800 text-xs">+${b.debitoFiscal.toFixed(2)}</strong>
+                          </div>
+                          <div className="bg-purple-50/70 p-1.5 rounded-lg border border-purple-200">
+                            <span className="text-[9px] text-purple-800 block font-bold">A pagar SENIAT (Débito - Crédito):</span>
+                            <strong className="text-purple-800 text-xs">${b.ivaSeniat.toFixed(2)}</strong>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-100 text-[10px] font-bold">
+                          <span className="text-emerald-700 flex items-center gap-1">
+                            <Check className="w-3 h-3" /> Factura Fiscal: Ganancia real <strong>${b.profitFactura.toFixed(2)}</strong>
+                          </span>
+                          <span className="text-blue-700 flex items-center gap-1">
+                            <Check className="w-3 h-3" /> Nota de Entrega: Ganancia total <strong>${b.profitNota.toFixed(2)}</strong> (IVA en caja)
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Fila Gran Mayor */}
@@ -1613,17 +1702,66 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                       />
                     </div>
                   </div>
+
+                  {/* Desglose Fiscal Gran Mayor */}
+                  {(() => {
+                    const b = computeFiscalBreakdown(variantEditForm.costoGranMayorUsd, variantEditForm.factorGranMayor, variantEditForm.precioGranMayorUsd);
+                    if (b.cost <= 0) return null;
+                    return (
+                      <div className="p-2.5 rounded-xl bg-white/95 border border-emerald-300/80 text-[10px] space-y-1.5 shadow-2xs">
+                        <div className="flex items-center justify-between text-emerald-950 font-bold border-b border-emerald-100 pb-1">
+                          <span className="flex items-center gap-1 font-black text-emerald-900">
+                            <Receipt className="w-3.5 h-3.5 text-emerald-700" /> Desglose Fiscal Gran Mayor (Base Imponible &amp; IVA 16%)
+                          </span>
+                          <span className="text-[10px] bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded font-black">
+                            PVP con IVA: ${b.pvp.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-slate-600">
+                          <div className="bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+                            <span className="text-[9px] text-slate-500 block font-bold">Base Imponible GM:</span>
+                            <strong className="text-slate-900 text-xs">${b.neto.toFixed(2)}</strong>
+                          </div>
+                          <div className="bg-emerald-50/70 p-1.5 rounded-lg border border-emerald-200">
+                            <span className="text-[9px] text-emerald-800 block font-bold">Crédito Fiscal (16% compra):</span>
+                            <strong className="text-emerald-800 text-xs">+${b.creditoFiscal.toFixed(2)}</strong>
+                          </div>
+                          <div className="bg-blue-50/70 p-1.5 rounded-lg border border-blue-200">
+                            <span className="text-[9px] text-blue-800 block font-bold">Débito Fiscal (16% venta):</span>
+                            <strong className="text-blue-800 text-xs">+${b.debitoFiscal.toFixed(2)}</strong>
+                          </div>
+                          <div className="bg-purple-50/70 p-1.5 rounded-lg border border-purple-200">
+                            <span className="text-[9px] text-purple-800 block font-bold">A pagar SENIAT (Débito - Crédito):</span>
+                            <strong className="text-purple-800 text-xs">${b.ivaSeniat.toFixed(2)}</strong>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-100 text-[10px] font-bold">
+                          <span className="text-emerald-700 flex items-center gap-1">
+                            <Check className="w-3 h-3" /> Factura Fiscal: Ganancia real <strong>${b.profitFactura.toFixed(2)}</strong>
+                          </span>
+                          <span className="text-blue-700 flex items-center gap-1">
+                            <Check className="w-3 h-3" /> Nota de Entrega: Ganancia total <strong>${b.profitNota.toFixed(2)}</strong> (IVA en caja)
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
               {/* Bloque Precios de Venta */}
               <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
-                <span className="font-black text-emerald-900 text-xs block">
-                  Precios de Venta al Cliente (PVP)
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-emerald-900 text-xs block">
+                    Precios de Venta al Cliente (PVP con 16% IVA incluido)
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
+                    Neto + 16% Débito Fiscal
+                  </span>
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="font-bold text-emerald-900 block mb-1">Venta Mayor ($)</label>
+                    <label className="font-bold text-emerald-900 block mb-1">Venta Mayor ($ con IVA)</label>
                     <input
                       type="text"
                       value={variantEditForm.precioMayorUsd}
@@ -1633,7 +1771,8 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         const pvp = parseFloat(String(newPvp).replace(",", "."));
                         let updatedFactor = variantEditForm.factorMayor;
                         if (!isNaN(cost) && cost > 0 && !isNaN(pvp) && pvp > 0) {
-                          updatedFactor = (cost / pvp).toFixed(2);
+                          const neto = pvp / 1.16;
+                          updatedFactor = (cost / neto).toFixed(2);
                         }
                         setVariantEditForm({
                           ...variantEditForm,
@@ -1646,7 +1785,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-emerald-900 block mb-1">Venta Gran Mayor ($)</label>
+                    <label className="font-bold text-emerald-900 block mb-1">Venta Gran Mayor ($ con IVA)</label>
                     <input
                       type="text"
                       value={variantEditForm.precioGranMayorUsd}
@@ -1656,7 +1795,8 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         const pvp = parseFloat(String(newPvp).replace(",", "."));
                         let updatedFactor = variantEditForm.factorGranMayor;
                         if (!isNaN(cost) && cost > 0 && !isNaN(pvp) && pvp > 0) {
-                          updatedFactor = (cost / pvp).toFixed(2);
+                          const neto = pvp / 1.16;
+                          updatedFactor = (cost / neto).toFixed(2);
                         }
                         setVariantEditForm({
                           ...variantEditForm,
@@ -1982,8 +2122,8 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                           <span className="text-[10px] font-black text-amber-900 uppercase tracking-wider">
                             1. Escala Mayor (Lote Inicial)
                           </span>
-                          <span className="text-[9px] text-slate-500 font-medium">
-                            Fórmula: Costo ÷ Factor = PVP (ej. $35 ÷ 0.70 = $50.00)
+                          <span className="text-[9px] text-amber-900 font-bold bg-amber-100/80 px-2 py-0.5 rounded">
+                            Fórmula: (Costo ÷ Factor) × 1.16 IVA = PVP
                           </span>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
@@ -2066,8 +2206,8 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                           <span className="text-[10px] font-black text-emerald-900 uppercase tracking-wider">
                             2. Escala Gran Mayor (Descuento por Volumen)
                           </span>
-                          <span className="text-[9px] text-slate-500 font-medium">
-                            Fórmula: Costo ÷ Factor = PVP (ej. $80 ÷ 0.80 = $100.00)
+                          <span className="text-[9px] text-emerald-900 font-bold bg-emerald-100/80 px-2 py-0.5 rounded">
+                            Fórmula: (Costo ÷ Factor) × 1.16 IVA = PVP
                           </span>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">

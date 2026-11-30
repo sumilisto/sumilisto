@@ -42,7 +42,7 @@ interface NewProductVariantItem {
 }
 
 // ─────────────────────────────────────────────────────────
-// CÁLCULO DE PRECIOS: FÓRMULA UNIFICADA (Costo ÷ Factor = PVP)
+// CÁLCULO DE PRECIOS: (Costo ÷ Factor) × 1.16 IVA = PVP
 // ─────────────────────────────────────────────────────────
 function computePvpFromFactor(costStr: string, factorStr: string): string {
   const cost = parseFloat(String(costStr).replace(",", "."));
@@ -52,18 +52,20 @@ function computePvpFromFactor(costStr: string, factorStr: string): string {
   const num = parseFloat(clean);
   if (isNaN(num) || num <= 0) return "";
 
-  // Caso 1: Porcentaje de ganancia directo (ej. 20 -> divisor 0.80; 15 -> divisor 0.85)
+  let divisor = 1;
+  // Caso 1: Porcentaje de ganancia directo (ej. 30 -> divisor 0.70; 20 -> divisor 0.80)
   if (num >= 1 && num < 100) {
-    const divisor = (100 - num) / 100;
-    return (cost / divisor).toFixed(2);
+    divisor = (100 - num) / 100;
+  } else if (num > 0 && num < 1) {
+    divisor = num;
+  } else {
+    return "";
   }
 
-  // Caso 2: Factor divisor decimal directo (ej. 0.80 -> 20% ganancia; 0.85 -> 15% ganancia)
-  if (num > 0 && num < 1) {
-    return (cost / num).toFixed(2);
-  }
-
-  return "";
+  // Base Imponible de venta (Neto sin IVA)
+  const neto = cost / divisor;
+  // PVP con 16% IVA contemplado
+  return (neto * 1.16).toFixed(2);
 }
 
 function getMarginPctFromFactor(factorOrPctStr: string): number | null {
@@ -2404,7 +2406,8 @@ export default function AdminProductosPage() {
                                     Nivel 1: Venta al Mayor
                                   </span>
                                   {v.costo_mayor_usd && v.precio_mayor_usd && parseFloat(v.precio_mayor_usd) > 0 && (() => {
-                                    const m = Math.round((1 - (parseFloat(v.costo_mayor_usd) / parseFloat(v.precio_mayor_usd))) * 100);
+                                    const neto = parseFloat(v.precio_mayor_usd) / 1.16;
+                                    const m = Math.round((1 - (parseFloat(v.costo_mayor_usd) / neto)) * 100);
                                     return m > 0 ? (
                                       <span className="text-[9px] font-black text-blue-700 bg-blue-100/90 px-1.5 py-0.2 rounded">
                                         +{m}% ganancia
@@ -2473,7 +2476,8 @@ export default function AdminProductosPage() {
                                     Nivel 2: Gran Mayor (Volumen)
                                   </span>
                                   {v.costo_gran_mayor_usd && v.precio_gran_mayor_usd && parseFloat(v.precio_gran_mayor_usd) > 0 && (() => {
-                                    const m = Math.round((1 - (parseFloat(v.costo_gran_mayor_usd) / parseFloat(v.precio_gran_mayor_usd))) * 100);
+                                    const neto = parseFloat(v.precio_gran_mayor_usd) / 1.16;
+                                    const m = Math.round((1 - (parseFloat(v.costo_gran_mayor_usd) / neto)) * 100);
                                     return m > 0 ? (
                                       <span className="text-[9px] font-black text-emerald-700 bg-emerald-100/90 px-1.5 py-0.2 rounded">
                                         +{m}% ganancia
