@@ -3,8 +3,9 @@
 import React, { useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { STORE_CATEGORIES } from "@/lib/constants/brand";
+import { DEFAULT_SETTINGS } from "@/lib/constants/settings";
 import { cn } from "@/lib/utils";
-import { getCategoryIcon } from "@/lib/utils/categoryIcons";
+import { Category3DIcon } from "@/components/store/Category3DIcon";
 import { useTheme } from "@/lib/theme/ThemeContext";
 
 interface CategoryChipsProps {
@@ -29,7 +30,7 @@ export const CategoryChips: React.FC<CategoryChipsProps> = ({ activeCategory }) 
     }
   }, [activeCategory]);
 
-  // Lista unificada y deduplicada ordenada estrictamente en orden alfabético A-Z
+  // Lista unificada ordenada según la configuración de Ajustes (theme.categoryOrder)
   const categories = useMemo(() => {
     const map = new Map<string, CategoryChipItem>();
 
@@ -64,55 +65,98 @@ export const CategoryChips: React.FC<CategoryChipsProps> = ({ activeCategory }) 
       }
     });
 
-    // 3. Orden alfabético A-Z en español
-    return Array.from(map.values()).sort((a, b) =>
+    // 3. Orden configurado en Ajustes (o DEFAULT_SETTINGS.categoryOrder o A-Z)
+    const customOrder =
+      theme?.categoryOrder && theme.categoryOrder.length > 0
+        ? theme.categoryOrder
+        : DEFAULT_SETTINGS.categoryOrder || [];
+
+    const ordered: CategoryChipItem[] = [];
+    customOrder.forEach((slugOrName) => {
+      const key = slugOrName.toLowerCase().replace(/\s+/g, "-");
+      if (map.has(key)) {
+        ordered.push(map.get(key)!);
+        map.delete(key);
+      }
+    });
+
+    // Agregar las restantes ordenadas alfabéticamente
+    const remaining = Array.from(map.values()).sort((a, b) =>
       a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" })
     );
-  }, [deleted, theme?.customCategories]);
 
-  const AllIcon = getCategoryIcon("todo");
+    return [...ordered, ...remaining];
+  }, [deleted, theme?.customCategories, theme?.categoryOrder]);
 
   return (
     <div
       ref={scrollRef}
-      className="w-full overflow-x-auto scrollbar-none py-2 px-4 sm:px-6"
+      className="w-full overflow-x-auto scrollbar-none py-3 px-4 sm:px-6"
     >
-      <div className="flex items-center gap-2 min-w-max pb-1 pl-0">
+      <div className="flex items-start gap-4 sm:gap-6 min-w-max pb-1 pl-0">
+        {/* Opción 1: Todos / Todo el Catálogo */}
         <Link
           href="/"
-          className={cn(
-            "flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all duration-150 touch-target border",
-            !activeCategory
-              ? "bg-brand text-white border-brand shadow-sm"
-              : "bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-          )}
+          className="flex flex-col items-center justify-center min-w-[68px] sm:min-w-[76px] max-w-[88px] group transition-all cursor-pointer relative py-1 touch-target select-none"
         >
-          <AllIcon className="w-4 h-4" />
-          <span>Todo el Catálogo</span>
+          <div className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 active:scale-95">
+            <Category3DIcon category="todo" className="w-full h-full object-contain" />
+          </div>
+          <span
+            className={cn(
+              "text-[11px] sm:text-xs text-center leading-tight truncate w-full mt-1.5 transition-colors font-medium",
+              !activeCategory
+                ? "text-brand font-bold"
+                : "text-slate-700 group-hover:text-slate-950"
+            )}
+          >
+            Todos
+          </span>
+          {!activeCategory ? (
+            <span className="w-5 h-1 bg-brand rounded-full mt-1 transition-all" />
+          ) : (
+            <span className="w-5 h-1 bg-transparent rounded-full mt-1" />
+          )}
         </Link>
 
+        {/* Categorías Ordenadas */}
         {categories.map((cat) => {
           const isActive =
             activeCategory?.toLowerCase() === cat.slug.toLowerCase() ||
             activeCategory?.toLowerCase() === cat.nombre.toLowerCase();
-          const IconComponent = getCategoryIcon(cat.nombre || cat.slug);
+
           return (
             <Link
               key={cat.id}
               href={`/categoria/${cat.slug}`}
-              className={cn(
-                "flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all duration-150 touch-target border capitalize",
-                isActive
-                  ? "bg-brand text-white border-brand shadow-sm"
-                  : "bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-              )}
+              className="flex flex-col items-center justify-center min-w-[68px] sm:min-w-[76px] max-w-[88px] group transition-all cursor-pointer relative py-1 touch-target select-none"
             >
-              <IconComponent className="w-4 h-4" />
-              <span>{cat.nombre}</span>
+              <div className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 active:scale-95">
+                <Category3DIcon
+                  category={cat.nombre || cat.slug}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span
+                className={cn(
+                  "text-[11px] sm:text-xs text-center leading-tight truncate w-full mt-1.5 transition-colors font-medium capitalize",
+                  isActive
+                    ? "text-brand font-bold"
+                    : "text-slate-700 group-hover:text-slate-950"
+                )}
+              >
+                {cat.nombre}
+              </span>
+              {isActive ? (
+                <span className="w-5 h-1 bg-brand rounded-full mt-1 transition-all" />
+              ) : (
+                <span className="w-5 h-1 bg-transparent rounded-full mt-1" />
+              )}
             </Link>
           );
         })}
 
+        {/* Categoría activa si no coincide con las registradas */}
         {activeCategory &&
           !categories.some(
             (c) =>
@@ -121,11 +165,15 @@ export const CategoryChips: React.FC<CategoryChipsProps> = ({ activeCategory }) 
               c.slug.toLowerCase() === activeCategory.toLowerCase().replace(/\s+/g, "-")
           ) && (() => {
             const label = decodeURIComponent(activeCategory).replace(/-/g, " ");
-            const ActiveCustomIcon = getCategoryIcon(label);
             return (
-              <span className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border bg-brand text-white border-brand shadow-sm capitalize">
-                <ActiveCustomIcon className="w-4 h-4" />
-                <span>{label}</span>
+              <span className="flex flex-col items-center justify-center min-w-[68px] sm:min-w-[76px] max-w-[88px] py-1 select-none">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center">
+                  <Category3DIcon category={label} className="w-full h-full object-contain" />
+                </div>
+                <span className="text-[11px] sm:text-xs text-center leading-tight truncate w-full mt-1.5 font-bold text-brand capitalize">
+                  {label}
+                </span>
+                <span className="w-5 h-1 bg-brand rounded-full mt-1" />
               </span>
             );
           })()}

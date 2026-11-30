@@ -58,6 +58,7 @@ export interface StoreSettings {
   customCategories?: string[];
   deletedCategories?: string[];
   featuredProductIds?: string[];
+  categoryOrder?: string[];
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -104,4 +105,17 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   customCategories: [],
   deletedCategories: [],
   featuredProductIds: [],
+  categoryOrder: [
+    "bolsas",
+    "cajas",
+    "vasos",
+    "moldes",
+    "cubiertos",
+    "envases",
+    "tinas",
+    "bandejas",
+    "papel",
+    "navidad",
+    "virutas",
+  ],
 };

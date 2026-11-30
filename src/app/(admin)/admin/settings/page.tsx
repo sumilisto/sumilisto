@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useTheme } from "@/lib/theme/ThemeContext";
 import { DEFAULT_SETTINGS, HeroSlide } from "@/lib/constants/settings";
+import { STORE_CATEGORIES } from "@/lib/constants/brand";
+import { Category3DIcon } from "@/components/store/Category3DIcon";
 import { Product } from "@/types/product";
 import { loginAdmin, logoutAdmin, isAdminAuthenticated } from "@/lib/actions/auth";
 import {
@@ -47,6 +49,7 @@ export default function AdminSettingsPage() {
   const [despachoText, setDespachoText] = useState(theme.despachoText || "");
   const [allStoreProducts, setAllStoreProducts] = useState<Product[]>([]);
   const [featuredProductIds, setFeaturedProductIds] = useState<string[]>(theme.featuredProductIds || []);
+  const [categoryOrder, setCategoryOrder] = useState<string[]>(theme.categoryOrder || DEFAULT_SETTINGS.categoryOrder || []);
 
   // Footer settings state
   const [footerDescription, setFooterDescription] = useState(theme.footerDescription || DEFAULT_SETTINGS.footerDescription);
@@ -169,6 +172,7 @@ export default function AdminSettingsPage() {
     setHeroSlides(theme.heroSlides || []);
     setDespachoText(theme.despachoText || DEFAULT_SETTINGS.despachoText);
     setFeaturedProductIds(theme.featuredProductIds || []);
+    setCategoryOrder(theme.categoryOrder || DEFAULT_SETTINGS.categoryOrder || []);
 
     setFooterDescription(theme.footerDescription || DEFAULT_SETTINGS.footerDescription);
     setFooterSchedule(theme.footerSchedule || DEFAULT_SETTINGS.footerSchedule);
@@ -268,6 +272,7 @@ export default function AdminSettingsPage() {
       heroSlides,
       despachoText: despachoText.trim(),
       featuredProductIds,
+      categoryOrder,
       // Footer
       footerDescription: footerDescription.trim(),
       footerSchedule: footerSchedule.trim(),
@@ -324,6 +329,82 @@ export default function AdminSettingsPage() {
       copy[targetIndex] = temp;
       return copy;
     });
+  };
+
+  const orderedCategories = useMemo(() => {
+    const deleted = new Set((theme?.deletedCategories || []).map((c) => c.toLowerCase()));
+    const allCatsMap = new Map<string, { id: string; nombre: string; slug: string; totalProds: number }>();
+
+    // 1. Categorías base del sistema
+    STORE_CATEGORIES.forEach((c) => {
+      if (!deleted.has(c.slug.toLowerCase()) && !deleted.has(c.nombre.toLowerCase())) {
+        allCatsMap.set(c.slug.toLowerCase(), { id: c.id, nombre: c.nombre, slug: c.slug, totalProds: 0 });
+      }
+    });
+
+    // 2. Categorías personalizadas activas
+    (theme?.customCategories || []).forEach((c) => {
+      const clean = c.trim();
+      if (!clean) return;
+      const slug = clean.toLowerCase().replace(/\s+/g, "-");
+      if (!deleted.has(clean.toLowerCase()) && !deleted.has(slug) && !allCatsMap.has(slug)) {
+        allCatsMap.set(slug, { id: slug, nombre: clean, slug, totalProds: 0 });
+      }
+    });
+
+    // 3. De productos
+    allStoreProducts.forEach((p) => {
+      if (p.categoria) {
+        p.categoria.split(",").forEach((raw) => {
+          const clean = raw.trim();
+          if (!clean) return;
+          const slug = clean.toLowerCase().replace(/\s+/g, "-");
+          if (!deleted.has(clean.toLowerCase()) && !deleted.has(slug)) {
+            if (!allCatsMap.has(slug)) {
+              allCatsMap.set(slug, { id: slug, nombre: clean, slug, totalProds: 1 });
+            } else {
+              allCatsMap.get(slug)!.totalProds += 1;
+            }
+          }
+        });
+      }
+    });
+
+    // 4. Ordenar según categoryOrder actual
+    const currentOrder =
+      categoryOrder.length > 0 ? categoryOrder : DEFAULT_SETTINGS.categoryOrder || [];
+
+    const result: { id: string; nombre: string; slug: string; totalProds: number }[] = [];
+    currentOrder.forEach((slugOrName) => {
+      const key = slugOrName.toLowerCase().replace(/\s+/g, "-");
+      if (allCatsMap.has(key)) {
+        result.push(allCatsMap.get(key)!);
+        allCatsMap.delete(key);
+      }
+    });
+
+    // Restantes
+    Array.from(allCatsMap.values())
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }))
+      .forEach((item) => {
+        result.push(item);
+      });
+
+    return result;
+  }, [categoryOrder, allStoreProducts, theme?.deletedCategories, theme?.customCategories]);
+
+  const moveCategory = (index: number, direction: "up" | "down") => {
+    const list = orderedCategories.map((c) => c.slug);
+    const target = direction === "up" ? index - 1 : index + 1;
+    if (target < 0 || target >= list.length) return;
+    const temp = list[index];
+    list[index] = list[target];
+    list[target] = temp;
+    setCategoryOrder(list);
+  };
+
+  const resetCategoryOrder = () => {
+    setCategoryOrder(DEFAULT_SETTINGS.categoryOrder || []);
   };
 
   const addSlide = () => setHeroSlides(prev => [...prev, { imageUrl: "", linkUrl: "", buttonText: "VER OFERTAS" }]);
@@ -839,6 +920,82 @@ export default function AdminSettingsPage() {
                 })}
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* ── ORDEN DE CATEGORÍAS EN TIENDA ── */}
+        <section className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-black text-slate-800 uppercase tracking-wider">
+                <Layout className="w-4 h-4 text-brand" /> Orden de Categorías en Tienda
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Organiza la secuencia exacta en que los clientes verán las categorías en la vitrina (carrusel 3D superior).
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-brand bg-brand/10 px-3 py-1.5 rounded-xl">
+                {orderedCategories.length} Categorías
+              </span>
+              <button
+                type="button"
+                onClick={resetCategoryOrder}
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <RefreshCcw className="w-3.5 h-3.5" /> Restablecer Orden
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {orderedCategories.map((cat, idx) => {
+              const isFirst = idx === 0;
+              const isLast = idx === orderedCategories.length - 1;
+
+              return (
+                <div
+                  key={cat.slug}
+                  className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all shadow-2xs"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-6 h-6 rounded-lg bg-brand/10 text-brand text-xs font-black flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-white border border-slate-200 flex items-center justify-center shrink-0 p-1">
+                      <Category3DIcon category={cat.nombre || cat.slug} className="w-full h-full object-contain" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-800 truncate capitalize">{cat.nombre}</p>
+                      <p className="text-[10px] text-slate-400 truncate">
+                        {cat.totalProds > 0 ? `${cat.totalProds} productos` : "Categoría de catálogo"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isFirst}
+                      onClick={() => moveCategory(idx, "up")}
+                      title="Mover antes"
+                      className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLast}
+                      onClick={() => moveCategory(idx, "down")}
+                      title="Mover después"
+                      className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
 
