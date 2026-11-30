@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "./",
   },
-  manifest: "/manifest.json?v=6",
+  manifest: "/manifest.json?v=7",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -41,16 +41,16 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico?v=6", sizes: "48x48", type: "image/x-icon" },
-      { url: "/icons/icon-48.png?v=6", sizes: "48x48", type: "image/png" },
-      { url: "/icons/icon-96.png?v=6", sizes: "96x96", type: "image/png" },
-      { url: "/icons/icon-192.png?v=6", sizes: "192x192", type: "image/png" },
-      { url: "/icons/favicon-512.png?v=6", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico?v=7", sizes: "48x48", type: "image/x-icon" },
+      { url: "/icons/icon-48.png?v=7", sizes: "48x48", type: "image/png" },
+      { url: "/icons/icon-96.png?v=7", sizes: "96x96", type: "image/png" },
+      { url: "/icons/icon-192.png?v=7", sizes: "192x192", type: "image/png" },
+      { url: "/icons/favicon-512.png?v=7", sizes: "512x512", type: "image/png" },
     ],
     apple: [
-      { url: "/icons/apple-touch-icon.png?v=6", sizes: "180x180", type: "image/png" },
+      { url: "/icons/apple-touch-icon.png?v=7", sizes: "180x180", type: "image/png" },
     ],
-    shortcut: "/favicon.ico?v=6",
+    shortcut: "/favicon.ico?v=7",
   },
   openGraph: {
     type: "website",

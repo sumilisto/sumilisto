@@ -58,11 +58,11 @@ export const SplashScreen: React.FC = () => {
       `}</style>
 
       <div className="flex flex-col items-center justify-center px-6 text-center">
-        {/* Logotipo oficial Sumi en blanco puro con animación de parpadeo/carga */}
+        {/* Logotipo oficial Sumilisto en blanco puro con animación de carga */}
         <div className="relative w-56 sm:w-72 max-w-[80vw] h-28 sm:h-36 flex items-center justify-center splash-pulsing-logo">
           <img
-            src="/logo.png"
-            alt="Sumi"
+            src="/logo.png?v=7"
+            alt="Sumilisto"
             className="w-full h-full object-contain filter drop-shadow-md"
             loading="eager"
           />
