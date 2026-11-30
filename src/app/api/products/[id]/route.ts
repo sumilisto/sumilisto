@@ -12,6 +12,16 @@ import { isAdminAuthenticated } from "@/lib/actions/auth";
 import { revalidateTag } from "next/cache";
 import { createSafeErrorResponse } from "@/lib/security/errors";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+function cleanNumber(val: any): number | null {
+  if (val === undefined || val === null || val === "") return null;
+  const s = String(val).replace(/[$€\s]/g, "").replace(",", ".").trim();
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
 // GET /api/products/[id] — Obtener un producto por ID
 export async function GET(
   _request: NextRequest,
@@ -105,13 +115,13 @@ export async function PUT(
             sku: v.sku?.trim(),
             color: v.color?.trim(),
             presentacion: v.presentacion,
-            costo_mayor_usd: v.costo_mayor_usd !== undefined && v.costo_mayor_usd !== null && v.costo_mayor_usd !== "" ? Number(v.costo_mayor_usd) : (v.costoMayorUsd !== undefined ? Number(v.costoMayorUsd) : undefined),
-            costo_gran_mayor_usd: v.costo_gran_mayor_usd !== undefined && v.costo_gran_mayor_usd !== null && v.costo_gran_mayor_usd !== "" ? Number(v.costo_gran_mayor_usd) : (v.costoGranMayorUsd !== undefined ? Number(v.costoGranMayorUsd) : undefined),
-            precio_mayor_usd: Number(v.precio_mayor_usd || v.precioMayorUsd || 0),
-            min_mayor: Number(v.min_mayor),
-            precio_gran_mayor_usd: Number(v.precio_gran_mayor_usd),
-            min_gran_mayor: Number(v.min_gran_mayor),
-            stock: Number(v.stock),
+            costo_mayor_usd: cleanNumber(v.costo_mayor_usd !== undefined ? v.costo_mayor_usd : v.costoMayorUsd),
+            costo_gran_mayor_usd: cleanNumber(v.costo_gran_mayor_usd !== undefined ? v.costo_gran_mayor_usd : v.costoGranMayorUsd),
+            precio_mayor_usd: cleanNumber(v.precio_mayor_usd !== undefined ? v.precio_mayor_usd : v.precioMayorUsd) ?? 0,
+            min_mayor: cleanNumber(v.min_mayor !== undefined ? v.min_mayor : v.minMayor) ?? 1,
+            precio_gran_mayor_usd: cleanNumber(v.precio_gran_mayor_usd !== undefined ? v.precio_gran_mayor_usd : v.precioGranMayorUsd) ?? 0,
+            min_gran_mayor: cleanNumber(v.min_gran_mayor !== undefined ? v.min_gran_mayor : v.minGranMayor) ?? 1,
+            stock: cleanNumber(v.stock) ?? 0,
             activo: v.activo,
           });
         } else {
@@ -121,13 +131,13 @@ export async function PUT(
             sku: v.sku?.trim() || `${cleanProductData.nombre || "VAR"}-${Date.now()}`,
             color: v.color?.trim() || "Estándar",
             presentacion: v.presentacion || cleanProductData.unidad_venta || "Unidad",
-            costo_mayor_usd: v.costo_mayor_usd ? Number(v.costo_mayor_usd) : (v.costoMayorUsd ? Number(v.costoMayorUsd) : null),
-            costo_gran_mayor_usd: v.costo_gran_mayor_usd ? Number(v.costo_gran_mayor_usd) : (v.costoGranMayorUsd ? Number(v.costoGranMayorUsd) : null),
-            precio_mayor_usd: Number(v.precio_mayor_usd || v.precioMayorUsd || 0),
-            min_mayor: Number(v.min_mayor) || 1,
-            precio_gran_mayor_usd: Number(v.precio_gran_mayor_usd) || 0,
-            min_gran_mayor: Number(v.min_gran_mayor) || 5,
-            stock: Number(v.stock) || 0,
+            costo_mayor_usd: cleanNumber(v.costo_mayor_usd !== undefined ? v.costo_mayor_usd : v.costoMayorUsd),
+            costo_gran_mayor_usd: cleanNumber(v.costo_gran_mayor_usd !== undefined ? v.costo_gran_mayor_usd : v.costoGranMayorUsd),
+            precio_mayor_usd: cleanNumber(v.precio_mayor_usd !== undefined ? v.precio_mayor_usd : v.precioMayorUsd) ?? 0,
+            min_mayor: cleanNumber(v.min_mayor !== undefined ? v.min_mayor : v.minMayor) ?? 1,
+            precio_gran_mayor_usd: cleanNumber(v.precio_gran_mayor_usd !== undefined ? v.precio_gran_mayor_usd : v.precioGranMayorUsd) ?? 0,
+            min_gran_mayor: cleanNumber(v.min_gran_mayor !== undefined ? v.min_gran_mayor : v.minGranMayor) ?? 5,
+            stock: cleanNumber(v.stock) ?? 0,
             activo: v.activo ?? true,
           });
         }

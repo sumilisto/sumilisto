@@ -24,6 +24,23 @@ interface ProductMatrixProps {
   onOpenVariantModal?: (product: Product) => void;
 }
 
+// Limpieza segura de números decimales (soporta coma, punto y símbolos de moneda sin generar NaN)
+function cleanFloat(val: any): number | null {
+  if (val === undefined || val === null) return null;
+  const s = String(val).replace(/[$€\s]/g, "").replace(",", ".").trim();
+  if (s === "") return null;
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+function cleanInt(val: any): number {
+  if (val === undefined || val === null) return 0;
+  const s = String(val).replace(/[^0-9]/g, "");
+  if (s === "") return 0;
+  const n = parseInt(s, 10);
+  return isNaN(n) ? 0 : n;
+}
+
 // Obtiene el porcentaje de ganancia a partir de un string de factor o porcentaje
 function getMarginPctFromFactor(factorStr: string): number | null {
   const clean = String(factorStr).replace("%", "").replace(",", ".").trim();
@@ -660,29 +677,48 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
       variant,
     });
 
-    const cM = variant.costoMayorUsd !== undefined && variant.costoMayorUsd !== null ? Number(variant.costoMayorUsd) : 0;
-    const pM = variant.precioMayorUsd !== undefined && variant.precioMayorUsd !== null ? Number(variant.precioMayorUsd) : 0;
+    const cM = cleanFloat(variant.costoMayorUsd) || 0;
+    const pM = cleanFloat(variant.precioMayorUsd) || 0;
+    const mM = cleanInt(variant.minMayor) || 50;
     const netoM = pM > 0 ? pM / 1.16 : 0;
-    const initFactorM = netoM > 0 && cM > 0 ? (cM / netoM).toFixed(2) : "";
+    const initFactorM = netoM > 0 && cM > 0 ? (cM / netoM).toFixed(2) : "0.70";
 
-    const cGM = variant.costoGranMayorUsd !== undefined && variant.costoGranMayorUsd !== null ? Number(variant.costoGranMayorUsd) : 0;
-    const pGM = variant.precioGranMayorUsd !== undefined && variant.precioGranMayorUsd !== null ? Number(variant.precioGranMayorUsd) : 0;
+    const mGM = cleanInt(variant.minGranMayor) || 150;
+    let cGM = cleanFloat(variant.costoGranMayorUsd) || 0;
+    // Si no tiene costo Gran Mayor explícito, pero sí tiene costo Mayor y cantidades, inferir costo proporcional
+    if (cGM <= 0 && cM > 0 && mM > 0 && mGM > 0) {
+      cGM = Number(((cM / mM) * mGM).toFixed(2));
+    }
+
+    const pGM = cleanFloat(variant.precioGranMayorUsd) || 0;
     const netoGM = pGM > 0 ? pGM / 1.16 : 0;
-    const initFactorGM = netoGM > 0 && cGM > 0 ? (cGM / netoGM).toFixed(2) : "";
+    const initFactorGM = netoGM > 0 && cGM > 0 ? (cGM / netoGM).toFixed(2) : "0.80";
+
+    let finalPM = pM;
+    if (finalPM <= 0 && cM > 0) {
+      const autoPvpM = computePvpFromFactor(String(cM), initFactorM);
+      if (autoPvpM) finalPM = parseFloat(autoPvpM) || 0;
+    }
+
+    let finalPGM = pGM;
+    if (finalPGM <= 0 && cGM > 0) {
+      const autoPvpGM = computePvpFromFactor(String(cGM), initFactorGM);
+      if (autoPvpGM) finalPGM = parseFloat(autoPvpGM) || 0;
+    }
 
     setVariantEditForm({
       sku: variant.sku || "",
       color: variant.color || "",
       presentacion: variant.presentacion || "",
       stock: variant.stock !== undefined && variant.stock !== null ? variant.stock : ("" as any),
-      costoMayorUsd: variant.costoMayorUsd !== undefined && variant.costoMayorUsd !== null ? String(variant.costoMayorUsd) : "",
-      minMayor: variant.minMayor !== undefined && variant.minMayor !== null && variant.minMayor > 0 ? variant.minMayor : ("" as any),
+      costoMayorUsd: cM > 0 ? String(cM) : (variant.costoMayorUsd !== undefined && variant.costoMayorUsd !== null ? String(variant.costoMayorUsd) : ""),
+      minMayor: mM,
       factorMayor: initFactorM,
-      costoGranMayorUsd: variant.costoGranMayorUsd !== undefined && variant.costoGranMayorUsd !== null ? String(variant.costoGranMayorUsd) : "",
-      minGranMayor: variant.minGranMayor !== undefined && variant.minGranMayor !== null && variant.minGranMayor > 0 ? variant.minGranMayor : ("" as any),
+      costoGranMayorUsd: cGM > 0 ? String(cGM) : (variant.costoGranMayorUsd !== undefined && variant.costoGranMayorUsd !== null ? String(variant.costoGranMayorUsd) : ""),
+      minGranMayor: mGM,
       factorGranMayor: initFactorGM,
-      precioMayorUsd: variant.precioMayorUsd !== undefined && variant.precioMayorUsd !== null ? String(variant.precioMayorUsd) : "",
-      precioGranMayorUsd: variant.precioGranMayorUsd !== undefined && variant.precioGranMayorUsd !== null ? String(variant.precioGranMayorUsd) : "",
+      precioMayorUsd: finalPM > 0 ? String(finalPM) : (variant.precioMayorUsd !== undefined && variant.precioMayorUsd !== null ? String(variant.precioMayorUsd) : ""),
+      precioGranMayorUsd: finalPGM > 0 ? String(finalPGM) : (variant.precioGranMayorUsd !== undefined && variant.precioGranMayorUsd !== null ? String(variant.precioGranMayorUsd) : ""),
       activo: variant.activo !== false,
     });
   };
@@ -693,17 +729,25 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
     setSavingVariantEdit(true);
 
     try {
+      const cM = cleanFloat(variantEditForm.costoMayorUsd);
+      const cGM = cleanFloat(variantEditForm.costoGranMayorUsd);
+      const pM = cleanFloat(variantEditForm.precioMayorUsd);
+      const pGM = cleanFloat(variantEditForm.precioGranMayorUsd);
+      const mM = cleanInt(variantEditForm.minMayor) || 1;
+      const mGM = cleanInt(variantEditForm.minGranMayor) || 1;
+      const stock = cleanInt(variantEditForm.stock);
+
       const payload = {
         sku: variantEditForm.sku.trim(),
         color: variantEditForm.color.trim(),
         presentacion: variantEditForm.presentacion.trim(),
-        stock: Number(variantEditForm.stock) || 0,
-        costo_mayor_usd: variantEditForm.costoMayorUsd ? Number(variantEditForm.costoMayorUsd) : null,
-        min_mayor: Number(variantEditForm.minMayor) || 1,
-        costo_gran_mayor_usd: variantEditForm.costoGranMayorUsd ? Number(variantEditForm.costoGranMayorUsd) : null,
-        min_gran_mayor: Number(variantEditForm.minGranMayor) || 1,
-        precio_mayor_usd: Number(variantEditForm.precioMayorUsd) || 0,
-        precio_gran_mayor_usd: Number(variantEditForm.precioGranMayorUsd) || 0,
+        stock: stock,
+        costo_mayor_usd: cM,
+        min_mayor: mM,
+        costo_gran_mayor_usd: cGM,
+        min_gran_mayor: mGM,
+        precio_mayor_usd: pM !== null ? pM : 0,
+        precio_gran_mayor_usd: pGM !== null ? pGM : 0,
         activo: variantEditForm.activo,
       };
 
@@ -719,6 +763,21 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
         }
         throw new Error("Error al guardar cambios de variante");
       }
+
+      // Actualizar inmediatamente en el objeto de variante en memoria para que se refleje al instante
+      const v = editingVariantItem.variant;
+      v.sku = payload.sku;
+      v.color = payload.color;
+      v.presentacion = payload.presentacion;
+      v.stock = payload.stock;
+      v.costoMayorUsd = payload.costo_mayor_usd !== null ? payload.costo_mayor_usd : undefined;
+      v.costoGranMayorUsd = payload.costo_gran_mayor_usd !== null ? payload.costo_gran_mayor_usd : undefined;
+      v.precioMayorUsd = payload.precio_mayor_usd > 0 ? payload.precio_mayor_usd : undefined;
+      v.precioGranMayorUsd = payload.precio_gran_mayor_usd > 0 ? payload.precio_gran_mayor_usd : undefined;
+      v.minMayor = payload.min_mayor;
+      v.minGranMayor = payload.min_gran_mayor;
+      v.activo = payload.activo;
+      v.isAvailable = Boolean(payload.activo && (payload.precio_mayor_usd || 0) > 0);
 
       showToast(`¡Variante "${variantEditForm.sku}" actualizada correctamente!`);
       setEditingVariantItem(null);
@@ -807,13 +866,13 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
           sku: v.sku.trim() || `${mainSku}-VAR${i + 1}`,
           color: v.color.trim() || "Estándar",
           presentacion: v.presentacion.trim() || createForm.unidadVenta || "Unidad",
-          stock: Number(v.stock) || 0,
-          costo_mayor_usd: v.costoMayorUsd ? Number(v.costoMayorUsd) : null,
-          min_mayor: v.minMayor !== "" && !isNaN(Number(v.minMayor)) ? Number(v.minMayor) : 1,
-          costo_gran_mayor_usd: v.costoGranMayorUsd ? Number(v.costoGranMayorUsd) : null,
-          min_gran_mayor: v.minGranMayor !== "" && !isNaN(Number(v.minGranMayor)) ? Number(v.minGranMayor) : 0,
-          precio_mayor_usd: Number(v.precioMayorUsd) || 0,
-          precio_gran_mayor_usd: Number(v.precioGranMayorUsd) || 0,
+          stock: cleanInt(v.stock),
+          costo_mayor_usd: cleanFloat(v.costoMayorUsd),
+          min_mayor: cleanInt(v.minMayor) || 1,
+          costo_gran_mayor_usd: cleanFloat(v.costoGranMayorUsd),
+          min_gran_mayor: cleanInt(v.minGranMayor) || 1,
+          precio_mayor_usd: cleanFloat(v.precioMayorUsd) || 0,
+          precio_gran_mayor_usd: cleanFloat(v.precioGranMayorUsd) || 0,
           activo: true,
         })),
       };
@@ -2288,7 +2347,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div>
                       <label className="font-bold text-amber-900 block mb-1">Costo Mayor ($)</label>
                       <input
@@ -2335,12 +2394,36 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold"
                       />
                     </div>
+                    <div>
+                      <label className="font-extrabold text-emerald-900 block mb-1">PVP Mayor ($ con IVA)</label>
+                      <input
+                        type="text"
+                        value={variantEditForm.precioMayorUsd}
+                        onChange={(e) => {
+                          const newPvp = e.target.value;
+                          const cost = cleanFloat(variantEditForm.costoMayorUsd) || 0;
+                          const pvp = cleanFloat(newPvp) || 0;
+                          let updatedFactor = variantEditForm.factorMayor;
+                          if (cost > 0 && pvp > 0) {
+                            const neto = pvp / 1.16;
+                            updatedFactor = (cost / neto).toFixed(2);
+                          }
+                          setVariantEditForm({
+                            ...variantEditForm,
+                            precioMayorUsd: newPvp,
+                            factorMayor: updatedFactor,
+                          });
+                        }}
+                        placeholder="Ej: 37.70"
+                        className="w-full h-9 px-3 rounded-xl bg-emerald-50/70 border border-emerald-400 font-black text-emerald-900 focus:bg-white"
+                      />
+                    </div>
                   </div>
 
                   {/* Desglose Fiscal Mayor */}
                   {(() => {
                     const b = computeFiscalBreakdown(variantEditForm.costoMayorUsd, variantEditForm.factorMayor, variantEditForm.precioMayorUsd);
-                    if (b.cost <= 0) return null;
+                    if (b.cost <= 0 && b.pvp <= 0) return null;
                     return (
                       <div className="p-2.5 rounded-xl bg-white/95 border border-amber-300/80 text-[10px] space-y-1.5 shadow-2xs">
                         <div className="flex items-center justify-between text-amber-950 font-bold border-b border-amber-100 pb-1">
@@ -2397,6 +2480,27 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                           </span>
                         ) : null;
                       })()}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cM = cleanFloat(variantEditForm.costoMayorUsd) || 0;
+                          const mM = cleanInt(variantEditForm.minMayor) || 1;
+                          const mGM = cleanInt(variantEditForm.minGranMayor) || 1;
+                          if (cM > 0 && mM > 0 && mGM > 0) {
+                            const autoCost = Number(((cM / mM) * mGM).toFixed(2));
+                            const autoPvp = computePvpFromFactor(String(autoCost), variantEditForm.factorGranMayor || "0.80");
+                            setVariantEditForm({
+                              ...variantEditForm,
+                              costoGranMayorUsd: String(autoCost),
+                              precioGranMayorUsd: autoPvp || variantEditForm.precioGranMayorUsd,
+                            });
+                          }
+                        }}
+                        title="Calcula costo y precio de Gran Mayor proporcionalmente a la cantidad desde Costo Mayor"
+                        className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>⚡ Escalar desde Mayor</span>
+                      </button>
                     </div>
                     <div className="flex items-center gap-1">
                       <span className="text-[10px] text-amber-800 font-bold mr-0.5">Margen:</span>
@@ -2425,7 +2529,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div>
                       <label className="font-bold text-amber-900 block mb-1">Costo Gran Mayor ($)</label>
                       <input
@@ -2440,7 +2544,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                             precioGranMayorUsd: auto || variantEditForm.precioGranMayorUsd,
                           });
                         }}
-                        placeholder="Ej: 70.00"
+                        placeholder="Ej: 68.25"
                         className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold"
                       />
                     </div>
@@ -2468,8 +2572,32 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         type="number"
                         value={variantEditForm.minGranMayor !== undefined && variantEditForm.minGranMayor !== "" ? variantEditForm.minGranMayor : ""}
                         onChange={(e) => setVariantEditForm({ ...variantEditForm, minGranMayor: e.target.value === "" ? "" : Number(e.target.value) })}
-                        placeholder="Ej: 200"
+                        placeholder="Ej: 150"
                         className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-extrabold text-emerald-900 block mb-1">PVP Gran Mayor ($ con IVA)</label>
+                      <input
+                        type="text"
+                        value={variantEditForm.precioGranMayorUsd}
+                        onChange={(e) => {
+                          const newPvp = e.target.value;
+                          const cost = cleanFloat(variantEditForm.costoGranMayorUsd) || 0;
+                          const pvp = cleanFloat(newPvp) || 0;
+                          let updatedFactor = variantEditForm.factorGranMayor;
+                          if (cost > 0 && pvp > 0) {
+                            const neto = pvp / 1.16;
+                            updatedFactor = (cost / neto).toFixed(2);
+                          }
+                          setVariantEditForm({
+                            ...variantEditForm,
+                            precioGranMayorUsd: newPvp,
+                            factorGranMayor: updatedFactor,
+                          });
+                        }}
+                        placeholder="Ej: 84.51"
+                        className="w-full h-9 px-3 rounded-xl bg-emerald-50/70 border border-emerald-400 font-black text-brand focus:bg-white"
                       />
                     </div>
                   </div>
@@ -2477,7 +2605,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                   {/* Desglose Fiscal Gran Mayor */}
                   {(() => {
                     const b = computeFiscalBreakdown(variantEditForm.costoGranMayorUsd, variantEditForm.factorGranMayor, variantEditForm.precioGranMayorUsd);
-                    if (b.cost <= 0) return null;
+                    if (b.cost <= 0 && b.pvp <= 0) return null;
                     return (
                       <div className="p-2.5 rounded-xl bg-white/95 border border-emerald-300/80 text-[10px] space-y-1.5 shadow-2xs">
                         <div className="flex items-center justify-between text-emerald-950 font-bold border-b border-emerald-100 pb-1">
@@ -2517,68 +2645,6 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                       </div>
                     );
                   })()}
-                </div>
-              </div>
-
-              {/* Bloque Precios de Venta */}
-              <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-emerald-900 text-xs block">
-                    Precios de Venta al Cliente (PVP con 16% IVA incluido)
-                  </span>
-                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
-                    Neto + 16% Débito Fiscal
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="font-bold text-emerald-900 block mb-1">Venta Mayor ($ con IVA)</label>
-                    <input
-                      type="text"
-                      value={variantEditForm.precioMayorUsd}
-                      onChange={(e) => {
-                        const newPvp = e.target.value;
-                        const cost = parseFloat(String(variantEditForm.costoMayorUsd).replace(",", "."));
-                        const pvp = parseFloat(String(newPvp).replace(",", "."));
-                        let updatedFactor = variantEditForm.factorMayor;
-                        if (!isNaN(cost) && cost > 0 && !isNaN(pvp) && pvp > 0) {
-                          const neto = pvp / 1.16;
-                          updatedFactor = (cost / neto).toFixed(2);
-                        }
-                        setVariantEditForm({
-                          ...variantEditForm,
-                          precioMayorUsd: newPvp,
-                          factorMayor: updatedFactor,
-                        });
-                      }}
-                      placeholder="Ej: 31.57"
-                      className="w-full h-9 px-3 rounded-xl bg-white border border-emerald-300 font-extrabold text-emerald-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-emerald-900 block mb-1">Venta Gran Mayor ($ con IVA)</label>
-                    <input
-                      type="text"
-                      value={variantEditForm.precioGranMayorUsd}
-                      onChange={(e) => {
-                        const newPvp = e.target.value;
-                        const cost = parseFloat(String(variantEditForm.costoGranMayorUsd).replace(",", "."));
-                        const pvp = parseFloat(String(newPvp).replace(",", "."));
-                        let updatedFactor = variantEditForm.factorGranMayor;
-                        if (!isNaN(cost) && cost > 0 && !isNaN(pvp) && pvp > 0) {
-                          const neto = pvp / 1.16;
-                          updatedFactor = (cost / neto).toFixed(2);
-                        }
-                        setVariantEditForm({
-                          ...variantEditForm,
-                          precioGranMayorUsd: newPvp,
-                          factorGranMayor: updatedFactor,
-                        });
-                      }}
-                      placeholder="Ej: 99.47"
-                      className="w-full h-9 px-3 rounded-xl bg-white border border-emerald-300 font-extrabold text-brand"
-                    />
-                  </div>
                 </div>
               </div>
 

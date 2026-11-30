@@ -389,7 +389,10 @@ export default function AdminProductosPage() {
   const loadProducts = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/products");
+      const res = await fetch(`/api/products?t=${Date.now()}`, {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
+      });
       if (res.ok) {
         const data = await res.json();
         setProducts(data);
