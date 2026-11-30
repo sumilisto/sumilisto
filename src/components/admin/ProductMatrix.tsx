@@ -10,7 +10,8 @@ import {
   CheckCircle2, AlertCircle, Edit3, Eye, ArrowUpRight, DollarSign,
   Layers, Palette, Sparkles, RefreshCw, X, TrendingUp, Save,
   AlertTriangle, Check, ExternalLink, HelpCircle, ArrowRight,
-  Trash2, Settings, Receipt
+  Trash2, Settings, Receipt, ArrowUpDown, ArrowUp, ArrowDown,
+  SlidersHorizontal
 } from "lucide-react";
 import { useTheme } from "@/lib/theme/ThemeContext";
 
@@ -111,6 +112,59 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("todas");
   const [statusFilter, setStatusFilter] = useState<"todos" | "publicados" | "pendientes" | "bajo_stock">("todos");
+
+  // Estados para Ordenamiento y Filtros Avanzados en Cabeceras de Tabla
+  type SortField = "nombre" | "categoria" | "variantes" | "stock" | "precioMayor" | "precioGranMayor" | "activo" | null;
+  type SortDirection = "asc" | "desc";
+
+  const [sortField, setSortField] = useState<SortField>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [columnStockFilter, setColumnStockFilter] = useState<"todos" | "con_stock" | "bajo_stock" | "agotado">("todos");
+  const [columnVariantFilter, setColumnVariantFilter] = useState<"todos" | "con_variantes" | "simple">("todos");
+  const [columnStatusFilter, setColumnStatusFilter] = useState<"todos" | "publicados" | "ocultos">("todos");
+  const [activeFilterPopover, setActiveFilterPopover] = useState<string | null>(null);
+
+  // Cerrar popovers de filtro al hacer clic fuera
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest(".matrix-filter-popover") && !target.closest(".matrix-filter-btn")) {
+        setActiveFilterPopover(null);
+      }
+    };
+    if (activeFilterPopover) {
+      document.addEventListener("mousedown", handleOutsideClick);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, [activeFilterPopover]);
+
+  const handleToggleSort = (field: SortField) => {
+    if (sortField === field) {
+      if (sortDirection === "asc") {
+        setSortDirection("desc");
+      } else {
+        setSortField(null);
+        setSortDirection("asc");
+      }
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  const handleClearAllFilters = () => {
+    setSearchQuery("");
+    setSelectedCategory("todas");
+    setStatusFilter("todos");
+    setColumnStockFilter("todos");
+    setColumnVariantFilter("todos");
+    setColumnStatusFilter("todos");
+    setSortField(null);
+    setSortDirection("asc");
+    setActiveFilterPopover(null);
+  };
 
   // Estados de Gestión de Categorías
   const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -494,9 +548,9 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
     };
   }, [products, pendingProducts]);
 
-  // Filtrado de productos
+  // Filtrado y Ordenamiento de productos en Matriz
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
+    const list = products.filter((p) => {
       // 1. Filtro de búsqueda
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -515,7 +569,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
         return false;
       }
 
-      // 3. Filtro de estado
+      // 3. Filtro de estado superior
       if (statusFilter === "publicados" && !p.activo) return false;
       if (statusFilter === "pendientes" && p.activo) return false;
       if (statusFilter === "bajo_stock") {
@@ -523,9 +577,79 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
         if (!hasLowStock) return false;
       }
 
+      // 4. Filtro por columna: Stock
+      if (columnStockFilter === "con_stock" && (p.stock || 0) <= 0) return false;
+      if (columnStockFilter === "bajo_stock" && ((p.stock || 0) >= 50 || (p.stock || 0) <= 0)) return false;
+      if (columnStockFilter === "agotado" && (p.stock || 0) > 0) return false;
+
+      // 5. Filtro por columna: Variantes
+      if (columnVariantFilter === "con_variantes" && (!p.variantes || p.variantes.length <= 1)) return false;
+      if (columnVariantFilter === "simple" && p.variantes && p.variantes.length > 1) return false;
+
+      // 6. Filtro por columna: Estado Web
+      if (columnStatusFilter === "publicados" && !p.activo) return false;
+      if (columnStatusFilter === "ocultos" && p.activo) return false;
+
       return true;
     });
-  }, [products, searchQuery, selectedCategory, statusFilter]);
+
+    // Ordenamiento por columna
+    if (sortField) {
+      list.sort((a, b) => {
+        let valA: any;
+        let valB: any;
+
+        if (sortField === "nombre") {
+          valA = (a.nombre || "").toLowerCase();
+          valB = (b.nombre || "").toLowerCase();
+          return sortDirection === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+        if (sortField === "categoria") {
+          valA = (a.categoria || "").toLowerCase();
+          valB = (b.categoria || "").toLowerCase();
+          return sortDirection === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+        if (sortField === "variantes") {
+          valA = a.variantes?.length || 0;
+          valB = b.variantes?.length || 0;
+          return sortDirection === "asc" ? valA - valB : valB - valA;
+        }
+        if (sortField === "stock") {
+          valA = a.stock || 0;
+          valB = b.stock || 0;
+          return sortDirection === "asc" ? valA - valB : valB - valA;
+        }
+        if (sortField === "precioMayor") {
+          valA = a.precioMayorUsd || 0;
+          valB = b.precioMayorUsd || 0;
+          return sortDirection === "asc" ? valA - valB : valB - valA;
+        }
+        if (sortField === "precioGranMayor") {
+          valA = a.precioGranMayorUsd || 0;
+          valB = b.precioGranMayorUsd || 0;
+          return sortDirection === "asc" ? valA - valB : valB - valA;
+        }
+        if (sortField === "activo") {
+          valA = a.activo ? 1 : 0;
+          valB = b.activo ? 1 : 0;
+          return sortDirection === "asc" ? valB - valA : valA - valB;
+        }
+        return 0;
+      });
+    }
+
+    return list;
+  }, [
+    products,
+    searchQuery,
+    selectedCategory,
+    statusFilter,
+    columnStockFilter,
+    columnVariantFilter,
+    columnStatusFilter,
+    sortField,
+    sortDirection,
+  ]);
 
   // Abrir modal de edición rápida de variante
   const handleOpenEditVariant = (product: Product, variant: ProductVariant, e?: React.MouseEvent) => {
@@ -1041,20 +1165,667 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
       </div>
 
       {/* 4. Tabla Jerárquica Expandible (Padre ➔ Variantes/SKUs) */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-visible">
+        {/* Barra de Filtros y Ordenamiento Activos */}
+        {(searchQuery.trim() || selectedCategory !== "todas" || columnStockFilter !== "todos" || columnVariantFilter !== "todos" || columnStatusFilter !== "todos" || sortField !== null) && (
+          <div className="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-extrabold text-emerald-900 flex items-center gap-1.5 text-xs">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-brand" />
+                Filtros activos:
+              </span>
+              {searchQuery.trim() && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-slate-800 font-semibold text-[11px] shadow-2xs">
+                  Texto: &quot;{searchQuery}&quot;
+                  <button onClick={() => setSearchQuery("")} className="text-slate-400 hover:text-rose-600 ml-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {selectedCategory !== "todas" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-slate-800 font-semibold text-[11px] shadow-2xs">
+                  Categoría: {selectedCategory}
+                  <button onClick={() => setSelectedCategory("todas")} className="text-slate-400 hover:text-rose-600 ml-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {columnStockFilter !== "todos" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-slate-800 font-semibold text-[11px] shadow-2xs">
+                  Stock: {columnStockFilter === "con_stock" ? "Con Stock (>0)" : columnStockFilter === "bajo_stock" ? "Bajo Stock (<50)" : "Agotados (0)"}
+                  <button onClick={() => setColumnStockFilter("todos")} className="text-slate-400 hover:text-rose-600 ml-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {columnVariantFilter !== "todos" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-slate-800 font-semibold text-[11px] shadow-2xs">
+                  Variantes: {columnVariantFilter === "con_variantes" ? "Multi-SKU" : "Producto Simple"}
+                  <button onClick={() => setColumnVariantFilter("todos")} className="text-slate-400 hover:text-rose-600 ml-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {columnStatusFilter !== "todos" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-slate-800 font-semibold text-[11px] shadow-2xs">
+                  Web: {columnStatusFilter === "publicados" ? "Solo Publicados" : "Solo Ocultos"}
+                  <button onClick={() => setColumnStatusFilter("todos")} className="text-slate-400 hover:text-rose-600 ml-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {sortField && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-brand font-bold text-[11px] shadow-2xs">
+                  Orden: {sortField === "nombre" ? "Nombre" : sortField === "categoria" ? "Categoría" : sortField === "variantes" ? "Variantes" : sortField === "stock" ? "Stock" : sortField === "precioMayor" ? "Precio Mayor" : sortField === "precioGranMayor" ? "Precio G. Mayor" : "Estado Web"} ({sortDirection === "asc" ? "▲" : "▼"})
+                  <button onClick={() => setSortField(null)} className="text-slate-400 hover:text-rose-600 ml-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] font-bold text-emerald-800">
+                Mostrando {filteredProducts.length} de {products.length} productos
+              </span>
+              <button
+                type="button"
+                onClick={handleClearAllFilters}
+                className="text-[11px] font-black text-rose-600 hover:text-rose-800 hover:underline cursor-pointer"
+              >
+                Limpiar Filtros
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-100/80 text-slate-600 border-b border-slate-200 font-black uppercase text-[10px] tracking-wider">
-                <th className="py-2.5 px-2 w-8 text-center">Exp</th>
-                <th className="py-2.5 px-2 sm:px-3">Producto / Publicación</th>
-                <th className="py-2.5 px-2 text-center">Categoría</th>
-                <th className="py-2.5 px-2 text-center">Variantes</th>
-                <th className="py-2.5 px-2 text-right">Stock</th>
-                <th className="py-2.5 px-2.5 text-right">Venta Mayor</th>
-                <th className="py-2.5 px-2.5 text-right">Venta G. Mayor</th>
-                <th className="py-2.5 px-2 text-center">Estado Web</th>
-                <th className="py-2.5 px-2 text-center">Acciones</th>
+              <tr className="bg-slate-100/90 text-slate-700 border-b border-slate-200 font-black uppercase text-[10px] tracking-wider select-none">
+                {/* Exp */}
+                <th className="py-2.5 px-2 w-8 text-center text-slate-400 font-bold">Exp</th>
+
+                {/* 1. PRODUCTO / PUBLICACIÓN */}
+                <th className="py-2.5 px-2 sm:px-3 relative min-w-[220px]">
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSort("nombre")}
+                      className={`flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                        sortField === "nombre" ? "text-brand" : "text-slate-700"
+                      }`}
+                      title="Ordenar por Nombre de Producto (A-Z / Z-A)"
+                    >
+                      <span>Producto / Publicación</span>
+                      {sortField === "nombre" ? (
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                      ) : (
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFilterPopover(activeFilterPopover === "nombre" ? null : "nombre");
+                      }}
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                        searchQuery.trim() || sortField === "nombre"
+                          ? "bg-brand/15 text-brand"
+                          : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                      }`}
+                      title="Filtrar u ordenar Producto / SKU"
+                    >
+                      <Filter className="w-3 h-3" />
+                    </button>
+                  </div>
+                  {activeFilterPopover === "nombre" && (
+                    <div className="matrix-filter-popover absolute left-2 top-full mt-1.5 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 min-w-[240px] text-xs font-normal normal-case animate-in fade-in zoom-in-95">
+                      <div className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                        <span>Filtro de Producto</span>
+                        <button onClick={() => setActiveFilterPopover(null)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Buscar por nombre o SKU..."
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand"
+                          autoFocus
+                        />
+                        <div className="pt-1 flex flex-col gap-1">
+                          <button
+                            type="button"
+                            onClick={() => { setSortField("nombre"); setSortDirection("asc"); setActiveFilterPopover(null); }}
+                            className={`w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 flex items-center justify-between cursor-pointer ${
+                              sortField === "nombre" && sortDirection === "asc" ? "font-bold text-brand bg-emerald-50" : "text-slate-700"
+                            }`}
+                          >
+                            <span>Ordenar A ➔ Z</span>
+                            {sortField === "nombre" && sortDirection === "asc" && <Check className="w-3.5 h-3.5" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setSortField("nombre"); setSortDirection("desc"); setActiveFilterPopover(null); }}
+                            className={`w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 flex items-center justify-between cursor-pointer ${
+                              sortField === "nombre" && sortDirection === "desc" ? "font-bold text-brand bg-emerald-50" : "text-slate-700"
+                            }`}
+                          >
+                            <span>Ordenar Z ➔ A</span>
+                            {sortField === "nombre" && sortDirection === "desc" && <Check className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                        {searchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery("")}
+                            className="w-full text-center text-[11px] text-rose-600 font-bold hover:underline pt-1 cursor-pointer"
+                          >
+                            Limpiar búsqueda
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </th>
+
+                {/* 2. CATEGORÍA */}
+                <th className="py-2.5 px-2 text-center relative min-w-[130px]">
+                  <div className="flex items-center justify-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSort("categoria")}
+                      className={`flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                        sortField === "categoria" ? "text-brand" : "text-slate-700"
+                      }`}
+                      title="Ordenar por Categoría (A-Z)"
+                    >
+                      <span>Categoría</span>
+                      {sortField === "categoria" ? (
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                      ) : (
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFilterPopover(activeFilterPopover === "categoria" ? null : "categoria");
+                      }}
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                        selectedCategory !== "todas" || sortField === "categoria"
+                          ? "bg-brand/15 text-brand"
+                          : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                      }`}
+                      title="Filtrar por Categoría"
+                    >
+                      <Filter className="w-3 h-3" />
+                    </button>
+                  </div>
+                  {activeFilterPopover === "categoria" && (
+                    <div className="matrix-filter-popover absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 min-w-[220px] max-h-72 overflow-y-auto text-xs font-normal normal-case animate-in fade-in zoom-in-95">
+                      <div className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                        <span>Filtrar Categoría</span>
+                        <button onClick={() => setActiveFilterPopover(null)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedCategory("todas"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            selectedCategory === "todas" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Todas ({products.length})</span>
+                          {selectedCategory === "todas" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        {categories.map((c) => {
+                          const count = products.filter((p) => p.categoria === c).length;
+                          return (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => { setSelectedCategory(c); setActiveFilterPopover(null); }}
+                              className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                                selectedCategory === c ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                              }`}
+                            >
+                              <span className="truncate">{c} ({count})</span>
+                              {selectedCategory === c && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </th>
+
+                {/* 3. VARIANTES */}
+                <th className="py-2.5 px-2 text-center relative min-w-[110px]">
+                  <div className="flex items-center justify-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSort("variantes")}
+                      className={`flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                        sortField === "variantes" ? "text-brand" : "text-slate-700"
+                      }`}
+                      title="Ordenar por Cantidad de Variantes"
+                    >
+                      <span>Variantes</span>
+                      {sortField === "variantes" ? (
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                      ) : (
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFilterPopover(activeFilterPopover === "variantes" ? null : "variantes");
+                      }}
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                        columnVariantFilter !== "todos" || sortField === "variantes"
+                          ? "bg-brand/15 text-brand"
+                          : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                      }`}
+                      title="Filtrar por Variantes"
+                    >
+                      <Filter className="w-3 h-3" />
+                    </button>
+                  </div>
+                  {activeFilterPopover === "variantes" && (
+                    <div className="matrix-filter-popover absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 min-w-[210px] text-xs font-normal normal-case animate-in fade-in zoom-in-95">
+                      <div className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                        <span>Filtrar Variantes</span>
+                        <button onClick={() => setActiveFilterPopover(null)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setColumnVariantFilter("todos"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnVariantFilter === "todos" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Todas</span>
+                          {columnVariantFilter === "todos" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setColumnVariantFilter("con_variantes"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnVariantFilter === "con_variantes" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Múltiples SKUs (&gt; 1)</span>
+                          {columnVariantFilter === "con_variantes" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setColumnVariantFilter("simple"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnVariantFilter === "simple" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Producto Simple (1 SKU)</span>
+                          {columnVariantFilter === "simple" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </th>
+
+                {/* 4. STOCK */}
+                <th className="py-2.5 px-2 text-right relative min-w-[100px]">
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSort("stock")}
+                      className={`flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                        sortField === "stock" ? "text-brand" : "text-slate-700"
+                      }`}
+                      title="Ordenar por Stock Total"
+                    >
+                      <span>Stock</span>
+                      {sortField === "stock" ? (
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                      ) : (
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFilterPopover(activeFilterPopover === "stock" ? null : "stock");
+                      }}
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                        columnStockFilter !== "todos" || sortField === "stock"
+                          ? "bg-brand/15 text-brand"
+                          : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                      }`}
+                      title="Filtrar por Nivel de Stock"
+                    >
+                      <Filter className="w-3 h-3" />
+                    </button>
+                  </div>
+                  {activeFilterPopover === "stock" && (
+                    <div className="matrix-filter-popover absolute right-0 top-full mt-1.5 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 min-w-[210px] text-xs font-normal normal-case animate-in fade-in zoom-in-95">
+                      <div className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                        <span>Filtro de Stock</span>
+                        <button onClick={() => setActiveFilterPopover(null)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setColumnStockFilter("todos"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnStockFilter === "todos" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Todos los niveles</span>
+                          {columnStockFilter === "todos" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setColumnStockFilter("con_stock"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnStockFilter === "con_stock" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Con Stock (&gt; 0)</span>
+                          {columnStockFilter === "con_stock" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setColumnStockFilter("bajo_stock"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnStockFilter === "bajo_stock" ? "bg-amber-50 text-amber-900 font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>⚠️ Bajo Stock (&lt; 50)</span>
+                          {columnStockFilter === "bajo_stock" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setColumnStockFilter("agotado"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnStockFilter === "agotado" ? "bg-rose-50 text-rose-900 font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Agotados (= 0)</span>
+                          {columnStockFilter === "agotado" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                      <div className="border-t border-slate-100 mt-2 pt-2 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setSortField("stock"); setSortDirection("desc"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1 rounded-lg text-[11px] cursor-pointer ${
+                            sortField === "stock" && sortDirection === "desc" ? "font-bold text-brand bg-emerald-50" : "text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          Ordenar: Mayor a Menor Stock
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setSortField("stock"); setSortDirection("asc"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1 rounded-lg text-[11px] cursor-pointer ${
+                            sortField === "stock" && sortDirection === "asc" ? "font-bold text-brand bg-emerald-50" : "text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          Ordenar: Menor a Mayor Stock
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </th>
+
+                {/* 5. VENTA MAYOR */}
+                <th className="py-2.5 px-2.5 text-right relative min-w-[110px]">
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSort("precioMayor")}
+                      className={`flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                        sortField === "precioMayor" ? "text-brand" : "text-slate-700"
+                      }`}
+                      title="Ordenar por Precio al Mayor"
+                    >
+                      <span>Venta Mayor</span>
+                      {sortField === "precioMayor" ? (
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                      ) : (
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFilterPopover(activeFilterPopover === "precioMayor" ? null : "precioMayor");
+                      }}
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                        sortField === "precioMayor"
+                          ? "bg-brand/15 text-brand"
+                          : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                      }`}
+                      title="Ordenar por Venta Mayor"
+                    >
+                      <Filter className="w-3 h-3" />
+                    </button>
+                  </div>
+                  {activeFilterPopover === "precioMayor" && (
+                    <div className="matrix-filter-popover absolute right-0 top-full mt-1.5 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 min-w-[200px] text-xs font-normal normal-case animate-in fade-in zoom-in-95">
+                      <div className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                        <span>Venta Mayor ($)</span>
+                        <button onClick={() => setActiveFilterPopover(null)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setSortField("precioMayor"); setSortDirection("desc"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            sortField === "precioMayor" && sortDirection === "desc" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Mayor a Menor ($ alto)</span>
+                          {sortField === "precioMayor" && sortDirection === "desc" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setSortField("precioMayor"); setSortDirection("asc"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            sortField === "precioMayor" && sortDirection === "asc" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Menor a Mayor ($ bajo)</span>
+                          {sortField === "precioMayor" && sortDirection === "asc" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        {sortField === "precioMayor" && (
+                          <button
+                            type="button"
+                            onClick={() => { setSortField(null); setActiveFilterPopover(null); }}
+                            className="w-full text-center text-[11px] text-rose-600 font-bold hover:underline pt-1 cursor-pointer"
+                          >
+                            Restablecer orden
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </th>
+
+                {/* 6. VENTA G. MAYOR */}
+                <th className="py-2.5 px-2.5 text-right relative min-w-[120px]">
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSort("precioGranMayor")}
+                      className={`flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                        sortField === "precioGranMayor" ? "text-brand" : "text-slate-700"
+                      }`}
+                      title="Ordenar por Precio Gran Mayor"
+                    >
+                      <span>Venta G. Mayor</span>
+                      {sortField === "precioGranMayor" ? (
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                      ) : (
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFilterPopover(activeFilterPopover === "precioGranMayor" ? null : "precioGranMayor");
+                      }}
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                        sortField === "precioGranMayor"
+                          ? "bg-brand/15 text-brand"
+                          : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                      }`}
+                      title="Ordenar por Gran Mayor"
+                    >
+                      <Filter className="w-3 h-3" />
+                    </button>
+                  </div>
+                  {activeFilterPopover === "precioGranMayor" && (
+                    <div className="matrix-filter-popover absolute right-0 top-full mt-1.5 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 min-w-[200px] text-xs font-normal normal-case animate-in fade-in zoom-in-95">
+                      <div className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                        <span>Venta G. Mayor ($)</span>
+                        <button onClick={() => setActiveFilterPopover(null)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setSortField("precioGranMayor"); setSortDirection("desc"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            sortField === "precioGranMayor" && sortDirection === "desc" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Mayor a Menor ($ alto)</span>
+                          {sortField === "precioGranMayor" && sortDirection === "desc" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setSortField("precioGranMayor"); setSortDirection("asc"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            sortField === "precioGranMayor" && sortDirection === "asc" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Menor a Mayor ($ bajo)</span>
+                          {sortField === "precioGranMayor" && sortDirection === "asc" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        {sortField === "precioGranMayor" && (
+                          <button
+                            type="button"
+                            onClick={() => { setSortField(null); setActiveFilterPopover(null); }}
+                            className="w-full text-center text-[11px] text-rose-600 font-bold hover:underline pt-1 cursor-pointer"
+                          >
+                            Restablecer orden
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </th>
+
+                {/* 7. ESTADO WEB */}
+                <th className="py-2.5 px-2 text-center relative min-w-[120px]">
+                  <div className="flex items-center justify-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSort("activo")}
+                      className={`flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                        sortField === "activo" ? "text-brand" : "text-slate-700"
+                      }`}
+                      title="Ordenar por Estado Web (Publicados primero / Ocultos primero)"
+                    >
+                      <span>Estado Web</span>
+                      {sortField === "activo" ? (
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                      ) : (
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFilterPopover(activeFilterPopover === "activo" ? null : "activo");
+                      }}
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                        columnStatusFilter !== "todos" || sortField === "activo"
+                          ? "bg-brand/15 text-brand"
+                          : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                      }`}
+                      title="Filtrar por Estado Web"
+                    >
+                      <Filter className="w-3 h-3" />
+                    </button>
+                  </div>
+                  {activeFilterPopover === "activo" && (
+                    <div className="matrix-filter-popover absolute right-0 top-full mt-1.5 z-50 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 min-w-[210px] text-xs font-normal normal-case animate-in fade-in zoom-in-95">
+                      <div className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                        <span>Estado en Tienda Web</span>
+                        <button onClick={() => setActiveFilterPopover(null)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => { setColumnStatusFilter("todos"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnStatusFilter === "todos" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Todos los estados</span>
+                          {columnStatusFilter === "todos" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setColumnStatusFilter("publicados"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnStatusFilter === "publicados" ? "bg-emerald-50 text-brand font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Solo Publicados (Web ON)</span>
+                          {columnStatusFilter === "publicados" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setColumnStatusFilter("ocultos"); setActiveFilterPopover(null); }}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between cursor-pointer ${
+                            columnStatusFilter === "ocultos" ? "bg-amber-50 text-amber-900 font-bold" : "hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>Solo Ocultos (Borrador)</span>
+                          {columnStatusFilter === "ocultos" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </th>
+
+                {/* Acciones */}
+                <th className="py-2.5 px-2 text-center text-slate-400 font-bold">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
