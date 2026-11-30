@@ -24,7 +24,7 @@ import {
   Video,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
-import { getColorSwatch } from "@/lib/utils/colorSwatches";
+import { getColorSwatch, isColorName } from "@/lib/utils/colorSwatches";
 
 // ──── Galería multimedia (hasta 10 fotos y 1 video) ────
 interface GalleryProps {
@@ -541,7 +541,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               <div className="flex flex-wrap gap-2.5">
                 {variants.map((v) => {
                   const isSelected = v.sku === selectedSku;
-                  const swatch = getColorSwatch(v.color);
+                  const isColor = isColorName(v.color);
+                  const swatch = isColor ? getColorSwatch(v.color) : null;
                   return (
                     <button
                       key={v.sku}
@@ -552,14 +553,16 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-white"
                         }`}
                     >
-                      <span
-                        style={{
-                          background: swatch.background,
-                          borderColor: swatch.borderColor || "rgba(0,0,0,0.15)",
-                        }}
-                        className={`w-3.5 h-3.5 rounded-[4px] border flex-shrink-0 transition-transform ${isSelected ? "ring-2 ring-white/90 scale-110" : ""
-                          }`}
-                      />
+                      {isColor && swatch && (
+                        <span
+                          style={{
+                            background: swatch.background,
+                            borderColor: swatch.borderColor || "rgba(0,0,0,0.15)",
+                          }}
+                          className={`w-3.5 h-3.5 rounded-[4px] border flex-shrink-0 transition-transform ${isSelected ? "ring-2 ring-white/90 scale-110" : ""
+                            }`}
+                        />
+                      )}
                       <span>{v.color}</span>
                       {!v.isAvailable && (
                         <span className={`text-[10px] font-normal ${isSelected ? "text-rose-200" : "text-rose-500"}`}>(Agotado)</span>

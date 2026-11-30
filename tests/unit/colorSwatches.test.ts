@@ -1,11 +1,47 @@
 import { describe, it, expect } from "vitest";
-import { getColorSwatch, normalizeColorKey } from "@/lib/utils/colorSwatches";
+import { getColorSwatch, normalizeColorKey, isColorName } from "@/lib/utils/colorSwatches";
 
 describe("Color Swatch Utility", () => {
   it("normalizes color keys removing diacritics and spaces", () => {
     expect(normalizeColorKey("  Marrón Kraft ")).toBe("marron kraft");
     expect(normalizeColorKey("Café")).toBe("cafe");
-    expect(normalizeColorKey("Navideño")).toBe("navideno");
+    expect(normalizeColorKey("Blanca ")).toBe("blanca");
+  });
+
+  it("strictly validates genuine colors vs non-colors", () => {
+    // Colores reales (deben retornar true)
+    expect(isColorName("Azul")).toBe(true);
+    expect(isColorName("Rosado")).toBe(true);
+    expect(isColorName("Blanco")).toBe(true);
+    expect(isColorName("BLANCA")).toBe(true);
+    expect(isColorName("Kraft")).toBe(true);
+    expect(isColorName("Negro")).toBe(true);
+    expect(isColorName("Dorado")).toBe(true);
+    expect(isColorName("Verde")).toBe(true);
+    expect(isColorName("Marrón")).toBe(true);
+    expect(isColorName("Transparente")).toBe(true);
+
+    // Cubiertos (deben retornar false, NUNCA deben mostrar swatches)
+    expect(isColorName("Tenedor")).toBe(false);
+    expect(isColorName("Cuchillo")).toBe(false);
+    expect(isColorName("Cuchara")).toBe(false);
+    expect(isColorName("Cubiertos")).toBe(false);
+
+    // Motivos / Modelos temáticos de loncheras (deben retornar false)
+    expect(isColorName("Oso")).toBe(false);
+    expect(isColorName("Santa")).toBe(false);
+    expect(isColorName("Reno")).toBe(false);
+    expect(isColorName("Muñeco de Nieve")).toBe(false);
+    expect(isColorName("Autobus")).toBe(false);
+    expect(isColorName("Tren")).toBe(false);
+    expect(isColorName("Camioneta Roja")).toBe(false);
+    expect(isColorName("Carro Verde")).toBe(false);
+
+    // Unidades o genéricos
+    expect(isColorName("Estándar")).toBe(false);
+    expect(isColorName("Unidad")).toBe(false);
+    expect(isColorName("")).toBe(false);
+    expect(isColorName(undefined)).toBe(false);
   });
 
   it("maps common packaging colors directly", () => {
@@ -39,15 +75,8 @@ describe("Color Swatch Utility", () => {
     const compositeRojo = getColorSwatch("Caja Roja 500g");
     expect(compositeRojo.background).toBe("#dc2626");
 
-    const compositeNavidad = getColorSwatch("Diseño Navideño");
-    expect(compositeNavidad.background).toBe("#b91c1c");
-  });
-
-  it("provides deterministic fallback for unknown colors", () => {
-    const unknown1 = getColorSwatch("UltraVioletSpecial2026");
-    const unknown2 = getColorSwatch("UltraVioletSpecial2026");
-    expect(unknown1.background).toBe(unknown2.background);
-    expect(unknown1.background).toBeTruthy();
+    const compositeVerde = getColorSwatch("Bolsa Verde Mediana");
+    expect(compositeVerde.background).toBe("#15803d");
   });
 
   it("handles empty or undefined color names gracefully", () => {

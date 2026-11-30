@@ -11,7 +11,7 @@ import { useTheme } from "@/lib/theme/ThemeContext";
 import { Plus, Minus, AlertCircle } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { getNextWholesaleQuantity, getPrevWholesaleQuantity } from "@/lib/pricing/pricing";
-import { getColorSwatch } from "@/lib/utils/colorSwatches";
+import { getColorSwatch, isColorName } from "@/lib/utils/colorSwatches";
 
 interface ProductCardProps {
   product: Product;
@@ -60,9 +60,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     return product.fotos[0]?.url || "https://images.unsplash.com/photo-1584278860047-22db9ff82bed?auto=format&fit=crop&w=600&q=80";
   }, [activeVariant, product.fotos]);
 
-  // Variantes de color cuando aplique (más de 1 color distinto)
+  // Variantes de color cuando aplique: estrictamente cuando las variantes representen COLORES
+  // (ej: Azul, Rosado, Blanco, Kraft, Negro). NO aplica para cubiertos (Tenedor, Cuchara) ni motivos (Oso, Santa, Tren).
   const colorVariants = useMemo(() => {
     if (!product.variantes || product.variantes.length <= 1) return [];
+
+    // Validar que las variantes sean efectivamente colores reales
+    const areColorVariants = product.variantes.every((v) => isColorName(v.color));
+    if (!areColorVariants) return [];
+
     const seen = new Set<string>();
     const list: ProductVariant[] = [];
     for (const v of product.variantes) {

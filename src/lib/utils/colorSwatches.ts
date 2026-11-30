@@ -1,6 +1,10 @@
 /**
- * Utilidad para mapear nombres de colores y variantes de productos a estilos CSS
+ * Utilidad para validar y mapear nombres de colores genuinos a estilos CSS
  * (fondo, gradientes, bordes) para mostrar muestras visuales (swatches).
+ *
+ * REGLA ESTRICTA:
+ * Solo aplica para variantes que sean efectivamente COLORES (ej: Azul, Rosado, Blanco, Kraft, Negro).
+ * No aplica para cubiertos (Tenedor, Cuchillo, Cuchara) ni motivos/modelos (Oso, Santa, Tren, etc.).
  */
 
 export interface ColorSwatchStyle {
@@ -9,7 +13,7 @@ export interface ColorSwatchStyle {
   isLight?: boolean;
 }
 
-// Diccionario de colores comunes para empaques e insumos (en minúsculas, sin acentos)
+// Diccionario de colores reales de empaques e insumos
 const COLOR_MAP: Record<string, ColorSwatchStyle> = {
   // Kraft / Cartón
   kraft: { background: "#c59b6d", borderColor: "#a77d4f" },
@@ -27,6 +31,7 @@ const COLOR_MAP: Record<string, ColorSwatchStyle> = {
   gray: { background: "#64748b", borderColor: "#475569" },
   grey: { background: "#64748b", borderColor: "#475569" },
   beige: { background: "#e7e5e4", borderColor: "#d6d3d1", isLight: true },
+  crema: { background: "#fef3c7", borderColor: "#fde68a", isLight: true },
 
   // Metálicos / Premium
   dorado: {
@@ -138,44 +143,19 @@ const COLOR_MAP: Record<string, ColorSwatchStyle> = {
     borderColor: "#cbd5e1",
     isLight: true,
   },
-
-  // Motivos Navideños y Diseños
-  rayas: {
-    background: "repeating-linear-gradient(45deg, #dc2626, #dc2626 4px, #ffffff 4px, #ffffff 8px)",
-    borderColor: "#b91c1c",
-  },
-  santa: { background: "#b91c1c", borderColor: "#991b1b" },
-  navidad: { background: "#b91c1c", borderColor: "#15803d" },
-  navideno: { background: "#b91c1c", borderColor: "#15803d" },
-  navidena: { background: "#b91c1c", borderColor: "#15803d" },
-  reno: { background: "#854d0e", borderColor: "#5a2d0c" },
-  oso: { background: "#854d0e", borderColor: "#5a2d0c" },
-  "muneco de nieve": {
-    background: "linear-gradient(135deg, #ffffff 50%, #38bdf8 100%)",
-    borderColor: "#0284c7",
-    isLight: true,
-  },
-  autobus: { background: "#0284c7", borderColor: "#0369a1" },
-  tren: { background: "#0284c7", borderColor: "#0369a1" },
-  "carro verde": { background: "#15803d", borderColor: "#166534" },
-  "camioneta roja": { background: "#b91c1c", borderColor: "#991b1b" },
-
-  // Estándar por defecto
-  estandar: { background: "#166534", borderColor: "#14532d" },
-  unidad: { background: "#166534", borderColor: "#14532d" },
 };
 
-/**
- * Paleta de colores de respaldo determinista para colores no mapeados explícitamente
- */
-const FALLBACK_PALETTE: ColorSwatchStyle[] = [
-  { background: "#0284c7", borderColor: "#0369a1" },
-  { background: "#7c3aed", borderColor: "#6d28d9" },
-  { background: "#059669", borderColor: "#047857" },
-  { background: "#d97706", borderColor: "#b45309" },
-  { background: "#db2777", borderColor: "#be185d" },
-  { background: "#475569", borderColor: "#334155" },
-];
+// Términos explícitos que NO son colores bajo ninguna circunstancia
+const NON_COLOR_TERMS = new Set([
+  // Cubiertos y utensilios
+  "cuchara", "cuchillo", "tenedor", "cubierto", "cubiertos", "paleta", "removedor", "pitillo", "popote",
+  // Diseños, personajes y motivos (loncheras, cajas temáticas)
+  "oso", "santa", "reno", "muneco de nieve", "muneco", "autobus", "tren", "carro verde", "camioneta roja",
+  "carro", "camioneta", "diseno", "modelo", "estampado",
+  // Unidades, tamaños y genéricos
+  "estandar", "unidad", "unidades", "paquete", "caja", "combo", "pack", "docena",
+  "pequeno", "mediano", "grande", "reforzado", "pesado", "s", "m", "l", "xl"
+]);
 
 /**
  * Normaliza una cadena quitando tildes, diacríticos y espacios sobrantes
@@ -189,7 +169,40 @@ export function normalizeColorKey(str: string): string {
 }
 
 /**
- * Obtiene el estilo de swatch para un nombre de color o variante
+ * Determina estrictamente si un valor representa un COLOR genuino
+ * (ej: Azul, Rosado, Blanco, Kraft, Negro, Dorado, etc.)
+ * y NO un cubierto (Cuchara, Tenedor) ni un motivo/modelo (Oso, Santa, Tren).
+ */
+export function isColorName(name?: string): boolean {
+  if (!name) return false;
+
+  const clean = normalizeColorKey(name);
+  if (!clean || NON_COLOR_TERMS.has(clean)) {
+    return false;
+  }
+
+  // Búsqueda directa en la tabla de colores reales
+  if (COLOR_MAP[clean]) {
+    return true;
+  }
+
+  // Si contiene alguna palabra clave de color exacta como palabra completa
+  for (const colorKey of Object.keys(COLOR_MAP)) {
+    const regex = new RegExp(`(^|\\s)${colorKey}(\\s|$)`, "i");
+    if (regex.test(clean)) {
+      // Verificar que no sea un término no color compuesto (ej: "camioneta roja")
+      if (!NON_COLOR_TERMS.has(clean)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Obtiene el estilo de swatch para un nombre de color.
+ * Si no es un color reconocido, retorna null.
  */
 export function getColorSwatch(colorName?: string): ColorSwatchStyle {
   if (!colorName) {
@@ -205,17 +218,12 @@ export function getColorSwatch(colorName?: string): ColorSwatchStyle {
 
   // Búsqueda por palabras clave contenidas
   for (const [key, swatch] of Object.entries(COLOR_MAP)) {
-    if (clean.includes(key)) {
+    const regex = new RegExp(`(^|\\s)${key}(\\s|$)`, "i");
+    if (regex.test(clean)) {
       return swatch;
     }
   }
 
-  // Si no coincide con ninguna palabra clave, asignar color determinista según hash
-  let hash = 0;
-  for (let i = 0; i < clean.length; i++) {
-    hash = (hash << 5) - hash + clean.charCodeAt(i);
-    hash |= 0;
-  }
-  const idx = Math.abs(hash) % FALLBACK_PALETTE.length;
-  return FALLBACK_PALETTE[idx];
+  // Fallback neutro Sumilisto si se requiere un estilo
+  return { background: "#166534", borderColor: "#14532d" };
 }
