@@ -82,6 +82,7 @@ export default function AdminPedidosPage() {
   const [manualZona, setManualZona] = useState("");
   const [manualDireccion, setManualDireccion] = useState("");
   const [manualTipoPago, setManualTipoPago] = useState<"bolivares" | "dolares_efectivo" | "usdt">("bolivares");
+  const [manualConIva, setManualConIva] = useState<boolean>(false);
   const [manualReferenciaPago, setManualReferenciaPago] = useState("");
   const [manualMetodoPago, setManualMetodoPago] = useState("Pago Móvil / Transferencia Bs (Tasa BCV)");
   const [manualNotas, setManualNotas] = useState("");
@@ -516,12 +517,13 @@ export default function AdminPedidosPage() {
           zonaEntrega: manualZona,
           direccion: manualDireccion,
           tipoPago: manualTipoPago,
+          conIva: manualConIva,
           referenciaPago: manualReferenciaPago ? manualReferenciaPago.trim() : undefined,
           metodoPago: manualTipoPago === "bolivares"
             ? "Pago Móvil / Transferencia Bs (Tasa BCV)"
             : manualTipoPago === "dolares_efectivo"
-            ? "Dólares en Efectivo ($ Cash)"
-            : "USDT (Binance / Cripto)",
+              ? "Dólares en Efectivo ($ Cash)"
+              : "USDT (Binance / Cripto)",
           notas: manualNotas,
           items: manualItems,
           gastoFleteRetiroUsd: manualFleteRetiro,
@@ -538,6 +540,7 @@ export default function AdminPedidosPage() {
         setManualTelefono("");
         setManualZona("");
         setManualDireccion("");
+        setManualConIva(false);
         setManualTipoPago("bolivares");
         setManualReferenciaPago("");
         setManualNotas("");
@@ -745,18 +748,37 @@ export default function AdminPedidosPage() {
                       >
                         {/* CÓDIGO */}
                         <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-black text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg text-xs font-mono">
-                              {ord.codigo}
-                            </span>
-                            <span
-                              className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${ord.origen === "web"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-blue-100 text-blue-800"
-                                }`}
-                            >
-                              {ord.origen === "web" ? "Web" : "Manual"}
-                            </span>
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-black text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg text-xs font-mono">
+                                {ord.codigo}
+                              </span>
+                              <span
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${ord.origen === "web"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-blue-100 text-blue-800"
+                                  }`}
+                              >
+                                {ord.origen === "web" ? "Web" : "Manual"}
+                              </span>
+                            </div>
+                            <div>
+                              {ord.conIva ? (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-purple-100 text-purple-900 border border-purple-200"
+                                  title={`Factura Fiscal · IVA SENIAT neto: ${formatUsd(ord.ivaMontoUsd || 0)} (Débito: ${formatUsd(ord.debitoFiscalUsd || 0)} - Crédito: ${formatUsd(ord.creditoFiscalUsd || 0)})`}
+                                >
+                                  🧾 Factura ({formatUsd(ord.ivaMontoUsd || 0)})
+                                </span>
+                              ) : (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200"
+                                  title="Nota de Entrega · 100% de margen a ganancia"
+                                >
+                                  📄 Nota Entrega
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </td>
 
@@ -1329,11 +1351,10 @@ export default function AdminPedidosPage() {
                             setManualTipoPago("bolivares");
                             setManualMetodoPago("Pago Móvil / Transferencia Bs (Tasa BCV)");
                           }}
-                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex flex-col items-center justify-center gap-0.5 ${
-                            manualTipoPago === "bolivares"
+                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex flex-col items-center justify-center gap-0.5 ${manualTipoPago === "bolivares"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
                               : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <span>🇻🇪 Bolívares</span>
                           <span className="text-[9px] font-normal opacity-90">Pago Móvil/BCV</span>
@@ -1345,11 +1366,10 @@ export default function AdminPedidosPage() {
                             setManualTipoPago("dolares_efectivo");
                             setManualMetodoPago("Dólares en Efectivo ($ Cash)");
                           }}
-                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex flex-col items-center justify-center gap-0.5 ${
-                            manualTipoPago === "dolares_efectivo"
+                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex flex-col items-center justify-center gap-0.5 ${manualTipoPago === "dolares_efectivo"
                               ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                               : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <span>💵 $ Efectivo</span>
                           <span className="text-[9px] font-normal opacity-90">Divisas Cash</span>
@@ -1361,11 +1381,10 @@ export default function AdminPedidosPage() {
                             setManualTipoPago("usdt");
                             setManualMetodoPago("USDT (Binance / Cripto)");
                           }}
-                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex flex-col items-center justify-center gap-0.5 ${
-                            manualTipoPago === "usdt"
+                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex flex-col items-center justify-center gap-0.5 ${manualTipoPago === "usdt"
                               ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs font-black"
                               : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <span>🪙 USDT</span>
                           <span className="text-[9px] font-normal opacity-90">Binance Pay</span>
@@ -1393,6 +1412,43 @@ export default function AdminPedidosPage() {
                       <span className="text-[10px] text-slate-400 block mt-1">
                         Últimos 6 dígitos del comprobante bancario, pago móvil o Binance.
                       </span>
+                    </div>
+
+                    {/* Régimen Fiscal del Pedido Manual */}
+                    <div className="sm:col-span-2 p-3 bg-white rounded-xl border border-slate-200 space-y-2">
+                      <label className="block text-xs font-bold text-slate-700">
+                        Régimen del Pedido (Comprobante Fiscal)
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setManualConIva(false)}
+                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all text-left flex items-center justify-between cursor-pointer ${!manualConIva
+                              ? "bg-emerald-50 border-emerald-600 text-emerald-950 font-black shadow-2xs"
+                              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                            }`}
+                        >
+                          <div>
+                            <span className="block">📄 Nota de Entrega</span>
+                            <span className="text-[10px] font-normal text-slate-500">100% margen a ganancia</span>
+                          </div>
+                          {!manualConIva && <span className="text-emerald-700 font-bold">✓</span>}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setManualConIva(true)}
+                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all text-left flex items-center justify-between cursor-pointer ${manualConIva
+                              ? "bg-purple-50 border-purple-600 text-purple-950 font-black shadow-2xs"
+                              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                            }`}
+                        >
+                          <div>
+                            <span className="block">🧾 Factura Fiscal</span>
+                            <span className="text-[10px] font-normal text-slate-500">IVA 16% con Crédito Fiscal</span>
+                          </div>
+                          {manualConIva && <span className="text-purple-700 font-bold">✓</span>}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

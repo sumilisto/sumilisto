@@ -38,7 +38,9 @@ export interface Order {
   gananciaBrutaUsd: number; // totalUsd - costoMercanciaUsd
   // Gestión Fiscal venezolana (Con IVA vs Sin IVA):
   conIva?: boolean; // false = Sin IVA / Nota de Entrega (100% de margen a ganancia), true = Con IVA (Factura fiscal 16% SENIAT)
-  ivaMontoUsd?: number; // Débito fiscal / cuota SENIAT si conIva = true
+  ivaMontoUsd?: number; // Débito fiscal / cuota SENIAT neta (Débito - Crédito) si conIva = true; 0 si Nota de Entrega
+  debitoFiscalUsd?: number; // IVA 16% generado en la venta
+  creditoFiscalUsd?: number; // IVA 16% pagado en compra de mercancía a favor del negocio
   gananciaNetaUsd: number; // gananciaBrutaUsd - (conIva ? ivaMontoUsd : 0) - flete - embalaje
   // Distribución del 20% o utilidad neta:
   reparto: {

@@ -110,14 +110,22 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
             </div>
 
             {/* Recuadro de Identificación del Documento */}
-            <div className="w-full sm:w-64 p-3.5 rounded-xl border-2 border-emerald-800 bg-emerald-50/60 text-right space-y-1">
-              <span className="text-[10px] font-black uppercase text-emerald-950 tracking-widest block">
-                NOTA DE ENTREGA
+            <div className={`w-full sm:w-64 p-3.5 rounded-xl border-2 text-right space-y-1 ${
+              order.conIva
+                ? "border-purple-800 bg-purple-50/60"
+                : "border-emerald-800 bg-emerald-50/60"
+            }`}>
+              <span className={`text-[10px] font-black uppercase tracking-widest block ${
+                order.conIva ? "text-purple-950" : "text-emerald-950"
+              }`}>
+                {order.conIva ? "COMPROBANTE / FACTURA FISCAL" : "NOTA DE ENTREGA"}
               </span>
-              <p className="text-xl font-black font-mono text-emerald-900 leading-none">
+              <p className={`text-xl font-black font-mono leading-none ${
+                order.conIva ? "text-purple-900" : "text-emerald-900"
+              }`}>
                 {order.codigo}
               </p>
-              <div className="text-[10px] text-slate-600 pt-1 border-t border-emerald-200/80 space-y-0.5">
+              <div className="text-[10px] text-slate-600 pt-1 border-t border-slate-200/80 space-y-0.5">
                 <p>
                   Fecha: <strong className="text-slate-800 font-bold">{fechaFormatted}</strong>
                 </p>
@@ -131,7 +139,7 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
                   </strong>
                 </p>
                 <p className="text-[9px] text-slate-500">
-                  {order.origen === "web" ? "Pedido Tienda Web" : "Pedido Carga Manual"}
+                  {order.conIva ? "Régimen Fiscal SENIAT (IVA 16%)" : "Nota de Entrega Comercial"}
                 </p>
               </div>
             </div>
@@ -271,10 +279,27 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
 
             {/* Recuadro de Totales */}
             <div className="rounded-xl border-2 border-slate-300 bg-slate-50/70 p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-600">
-                <span>Subtotal Mercancía:</span>
-                <span className="font-bold text-slate-800">{formatUsd(order.totalUsd)}</span>
-              </div>
+              {order.conIva ? (
+                <>
+                  <div className="flex items-center justify-between text-xs text-slate-600">
+                    <span>Base Imponible Gravable:</span>
+                    <span className="font-bold text-slate-800">
+                      {formatUsd(Math.round(((order.totalUsd || 0) / 1.16) * 100) / 100)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-purple-800 font-semibold">
+                    <span>IVA 16% (Débito Fiscal):</span>
+                    <span className="font-bold">
+                      +{formatUsd(order.debitoFiscalUsd || Math.max(0, Math.round(((order.totalUsd || 0) - (order.totalUsd || 0) / 1.16) * 100) / 100))}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center justify-between text-xs text-slate-600">
+                  <span>Subtotal Mercancía:</span>
+                  <span className="font-bold text-slate-800">{formatUsd(order.totalUsd)}</span>
+                </div>
+              )}
 
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Tasa Oficial BCV Aplicada:</span>
@@ -282,8 +307,10 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
               </div>
 
               <div className="border-t border-slate-300 pt-2 flex items-center justify-between">
-                <span className="text-xs font-black uppercase text-slate-800">Total a Pagar (USD):</span>
-                <span className="text-xl font-black text-emerald-900 font-mono">
+                <span className="text-xs font-black uppercase text-slate-800">
+                  {order.conIva ? "Total Facturado (USD):" : "Total a Pagar (USD):"}
+                </span>
+                <span className={`text-xl font-black font-mono ${order.conIva ? "text-purple-900" : "text-emerald-900"}`}>
                   {formatUsd(order.totalUsd)}
                 </span>
               </div>

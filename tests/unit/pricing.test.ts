@@ -4,6 +4,7 @@ import {
   resolveWholesaleLine,
   getNextWholesaleQuantity,
   getPrevWholesaleQuantity,
+  calculateOrderFiscal,
 } from "@/lib/pricing/pricing";
 import { Product } from "@/types/product";
 
@@ -177,5 +178,48 @@ describe("Escalones progresivos de compra (getNextWholesaleQuantity & getPrevWho
     expect(getPrevWholesaleQuantity(75, 25)).toBe(50);
     expect(getPrevWholesaleQuantity(50, 25)).toBe(25);
     expect(getPrevWholesaleQuantity(25, 25)).toBe(0);
+  });
+});
+
+describe("Gestión Fiscal: Nota de Entrega vs Factura Fiscal con Crédito Fiscal (calculateOrderFiscal)", () => {
+  it("en Nota de Entrega (conIva: false) el 16% de IVA se suma 100% a la Ganancia Neta y SENIAT = 0", () => {
+    // Venta $116, Costo $58, Flete $5, Embalaje $0.50
+    const res = calculateOrderFiscal(116, 58, 5, 0.5, false);
+    expect(res.conIva).toBe(false);
+    expect(res.ivaMontoUsd).toBe(0); // Cero para SENIAT
+    expect(res.margenBrutoUsd).toBe(58); // 116 - 58
+    // Ganancia Neta = 58 - 5.50 = 52.50
+    expect(res.gananciaNetaUsd).toBe(52.50);
+    // Reparto del 100% de la ganancia
+    expect(res.reparto.reinversion).toBe(26.25); // 50%
+    expect(res.reparto.reserva).toBe(10.50);     // 20%
+    expect(res.reparto.sueldo).toBe(10.50);      // 20%
+    expect(res.reparto.ahorro).toBe(5.25);       // 10%
+  });
+
+  it("en Factura Fiscal (conIva: true) aparta el IVA SENIAT descontando el Crédito Fiscal de compra", () => {
+    // Venta $116 (Base $100 + Débito $16), Costo $58 (Base $50 + Crédito $8)
+    const res = calculateOrderFiscal(116, 58, 5, 0.5, true);
+    expect(res.conIva).toBe(true);
+    expect(res.baseImponibleVenta).toBe(100.00);
+    expect(res.debitoFiscalUsd).toBe(16.00);
+    expect(res.baseImponibleCosto).toBe(50.00);
+    expect(res.creditoFiscalUsd).toBe(8.00);
+    // IVA a pagar al SENIAT = Débito ($16) - Crédito ($8) = $8.00 (Aparte)
+    expect(res.ivaMontoUsd).toBe(8.00);
+    // Ganancia Neta = 58 - 8 (IVA SENIAT) - 5 (Flete) - 0.5 (Embalaje) = 44.50
+    expect(res.gananciaNetaUsd).toBe(44.50);
+    // Reparto sobre la ganancia neta real descontando impuestos
+    expect(res.reparto.reinversion).toBe(22.25); // 50%
+    expect(res.reparto.reserva).toBe(8.90);      // 20%
+    expect(res.reparto.sueldo).toBe(8.90);       // 20%
+    expect(res.reparto.ahorro).toBe(4.45);        // 10%
+  });
+
+  it("garantiza que si el Crédito Fiscal iguala o supera al Débito, IVA SENIAT no es negativo", () => {
+    // Caso de margen cero o pérdida
+    const res = calculateOrderFiscal(50, 50, 0, 0, true);
+    expect(res.ivaMontoUsd).toBe(0);
+    expect(res.gananciaNetaUsd).toBe(0);
   });
 });

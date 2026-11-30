@@ -242,3 +242,103 @@ export function getPrevWholesaleQuantity(
 
   return Math.max(0, currentQty - m);
 }
+
+export interface FiscalCalculationResult {
+  conIva: boolean;
+  totalUsd: number;
+  costoMercanciaUsd: number;
+  baseImponibleVenta: number;
+  debitoFiscalUsd: number;
+  baseImponibleCosto: number;
+  creditoFiscalUsd: number;
+  ivaMontoUsd: number; // Monto aparte a enterar al SENIAT (Débito - Crédito) si conIva = true; 0 si conIva = false
+  margenBrutoUsd: number;
+  fleteUsd: number;
+  embalajeUsd: number;
+  gananciaNetaUsd: number;
+  reparto: {
+    reinversion: number;
+    reserva: number;
+    sueldo: number;
+    ahorro: number;
+  };
+}
+
+/**
+ * Cálculo fiscal venezolano de pedidos con régimen Nota de Entrega vs Factura Fiscal:
+ * 1. Los precios de venta del catálogo ya contemplan el 16% de IVA.
+ * 2. Si es NOTA DE ENTREGA (conIva = false):
+ *    - No se declara IVA ante el SENIAT.
+ *    - El 16% se retiene íntegro y pasa 100% como margen/ganancia neta del negocio.
+ * 3. Si es FACTURA FISCAL (conIva = true):
+ *    - Se genera Débito Fiscal (16% sobre base de venta).
+ *    - Se toma en cuenta el Crédito Fiscal (16% sobre base de compra ya pagado al proveedor).
+ *    - IVA a enterar al SENIAT (Aparte) = Débito Fiscal - Crédito Fiscal.
+ *    - Ganancia Neta = Margen Bruto - IVA SENIAT - Flete - Embalaje.
+ */
+export function calculateOrderFiscal(
+  totalUsd: number,
+  costoMercanciaUsd: number,
+  fleteUsd: number = 5.0,
+  embalajeUsd: number = 0.5,
+  conIva: boolean = false
+): FiscalCalculationResult {
+  const safeTotal = Math.max(0, Number(totalUsd) || 0);
+  const safeCosto = Math.max(0, Number(costoMercanciaUsd) || 0);
+  const safeFlete = Math.max(0, Number(fleteUsd) || 0);
+  const safeEmbalaje = Math.max(0, Number(embalajeUsd) || 0);
+
+  // Bases imponibles y componentes de IVA (16%)
+  // Total Venta = Base Venta * 1.16  =>  Base Venta = Total / 1.16
+  const baseImponibleVenta = Math.round((safeTotal / 1.16) * 100) / 100;
+  const debitoFiscalUsd = Math.max(0, Math.round((safeTotal - baseImponibleVenta) * 100) / 100);
+
+  // Costo Compra = Base Costo * 1.16  =>  Base Costo = Costo / 1.16
+  const baseImponibleCosto = Math.round((safeCosto / 1.16) * 100) / 100;
+  const creditoFiscalUsd = Math.max(0, Math.round((safeCosto - baseImponibleCosto) * 100) / 100);
+
+  const margenBrutoUsd = Math.max(0, Math.round((safeTotal - safeCosto) * 100) / 100);
+
+  let ivaMontoUsd = 0;
+  let gananciaNetaUsd = 0;
+
+  if (conIva) {
+    // FACTURA FISCAL:
+    // El IVA a enterar al SENIAT es Débito Fiscal menos Crédito Fiscal
+    ivaMontoUsd = Math.max(0, Math.round((debitoFiscalUsd - creditoFiscalUsd) * 100) / 100);
+    // Ganancia neta descuenta el IVA neto a pagar al SENIAT, flete y embalaje
+    gananciaNetaUsd = Math.max(
+      0,
+      Math.round((margenBrutoUsd - ivaMontoUsd - safeFlete - safeEmbalaje) * 100) / 100
+    );
+  } else {
+    // NOTA DE ENTREGA:
+    // El 16% de IVA no se tributa, se queda 100% como margen/ganancia del negocio
+    ivaMontoUsd = 0;
+    gananciaNetaUsd = Math.max(
+      0,
+      Math.round((margenBrutoUsd - safeFlete - safeEmbalaje) * 100) / 100
+    );
+  }
+
+  return {
+    conIva,
+    totalUsd: safeTotal,
+    costoMercanciaUsd: safeCosto,
+    baseImponibleVenta,
+    debitoFiscalUsd,
+    baseImponibleCosto,
+    creditoFiscalUsd,
+    ivaMontoUsd,
+    margenBrutoUsd,
+    fleteUsd: safeFlete,
+    embalajeUsd: safeEmbalaje,
+    gananciaNetaUsd,
+    reparto: {
+      reinversion: Math.round(gananciaNetaUsd * 0.5 * 100) / 100,
+      reserva: Math.round(gananciaNetaUsd * 0.2 * 100) / 100,
+      sueldo: Math.round(gananciaNetaUsd * 0.2 * 100) / 100,
+      ahorro: Math.round(gananciaNetaUsd * 0.1 * 100) / 100,
+    },
+  };
+}
