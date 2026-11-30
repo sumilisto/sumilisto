@@ -33,11 +33,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const { getItemQuantity, addItem, updateQuantity, removeItem } = useCart();
   const { theme } = useTheme();
 
-  const [selectedVariantSku, setSelectedVariantSku] = useState<string>(
-    product.variantes && product.variantes.length > 0 ? product.variantes[0].sku : product.sku
-  );
+  // Foto oficial de Portada del producto (la marcada con ⭐ Portada en el admin)
+  const portadaPhoto = useMemo(() => {
+    return (
+      product.fotos.find((f) => f.isPrimary)?.url ||
+      product.fotos[0]?.url ||
+      "https://images.unsplash.com/photo-1584278860047-22db9ff82bed?auto=format&fit=crop&w=600&q=80"
+    );
+  }, [product.fotos]);
 
-  const activeVariant = product.variantes?.find(v => v.sku === selectedVariantSku) || product;
+  // Variante seleccionada activamente por el usuario al hacer clic en un color
+  const [userSelectedVariantSku, setUserSelectedVariantSku] = useState<string | null>(null);
+
+  const activeVariant = useMemo(() => {
+    if (userSelectedVariantSku) {
+      const found = product.variantes?.find((v) => v.sku === userSelectedVariantSku);
+      if (found) return found;
+    }
+    return product.variantes?.find((v) => v.isAvailable) || product.variantes?.[0] || product;
+  }, [userSelectedVariantSku, product]);
+
   const currentSku = activeVariant.sku;
   const quantity = getItemQuantity(currentSku);
 
@@ -45,20 +60,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const priceGranMayor = activeVariant.precioGranMayorUsd ?? product.precioGranMayorUsd ?? 0;
   const minGranMayor = activeVariant.minGranMayor ?? product.minGranMayor ?? 0;
   const minMayor = activeVariant.minMayor ?? product.minMayor ?? 1;
-
-  // Foto de la variante activa si existe coincidencia de color, o la foto principal
-  const displayPhoto = useMemo(() => {
-    if (activeVariant.color) {
-      const match = product.fotos.find(
-        (f) => f.varianteColor?.trim().toLowerCase() === activeVariant.color?.trim().toLowerCase()
-      );
-      if (match?.url) return match.url;
-    }
-    if (activeVariant.fotos && activeVariant.fotos.length > 0 && activeVariant.fotos[0]?.url) {
-      return activeVariant.fotos[0].url;
-    }
-    return product.fotos[0]?.url || "https://images.unsplash.com/photo-1584278860047-22db9ff82bed?auto=format&fit=crop&w=600&q=80";
-  }, [activeVariant, product.fotos]);
 
   // Variantes de color cuando aplique: estrictamente cuando las variantes representen COLORES
   // (ej: Azul, Rosado, Blanco, Kraft, Negro). NO aplica para cubiertos (Tenedor, Cuchara) ni motivos (Oso, Santa, Tren).
@@ -82,6 +83,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     }
     return list.length > 1 ? list : [];
   }, [product.variantes]);
+
+  // Foto a mostrar en la tarjeta:
+  // - SIEMPRE la foto de Portada oficial por defecto (la marcada con ⭐ Portada en el admin).
+  // - Solo si el usuario hizo clic en un swatch de color de un producto con variantes de color:
+  //   muestra la foto asociada a ese color (si existe en la galería).
+  const displayPhoto = useMemo(() => {
+    if (
+      userSelectedVariantSku &&
+      colorVariants.length > 1 &&
+      activeVariant.color &&
+      isColorName(activeVariant.color)
+    ) {
+      const match = product.fotos.find(
+        (f) => f.varianteColor?.trim().toLowerCase() === activeVariant.color?.trim().toLowerCase()
+      );
+      if (match?.url) return match.url;
+    }
+    return portadaPhoto;
+  }, [userSelectedVariantSku, colorVariants.length, activeVariant.color, product.fotos, portadaPhoto]);
 
   const MAX_VISIBLE_SWATCHES = 5;
   const visibleSwatches = colorVariants.slice(0, MAX_VISIBLE_SWATCHES);
@@ -121,11 +141,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const padX = theme.cardPaddingX || "10px";
   const lineSpacing = theme.cardLineSpacing || "3px";
 
+  const productHref = userSelectedVariantSku
+    ? `/producto/${product.slug}?sku=${currentSku}`
+    : `/producto/${product.slug}`;
+
   return (
     <div className="group relative flex flex-col bg-white rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.025)] hover:border-slate-200 hover:shadow-[0_8px_20px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-[0.985] transition-all duration-200 overflow-hidden">
       {/* Contenedor de la Imagen con Botón '+' o Píldora [- 50 +] */}
       <div className="relative aspect-square w-full bg-slate-50/60 overflow-hidden">
-        <Link href={`/producto/${product.slug}?sku=${currentSku}`} className="absolute inset-0 block">
+        <Link href={productHref} className="absolute inset-0 block">
           <Image
             src={displayPhoto}
             alt={`${product.nombre} - ${activeVariant.color ? `${activeVariant.color} · ` : ""}Venta al Mayor y Gran Mayor en Venezuela | Sumilisto`}
@@ -179,7 +203,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
           ) : (
             <Link
-              href={`/producto/${product.slug}?sku=${currentSku}`}
+              href={productHref}
               aria-label={`Seleccionar opciones y agregar ${product.nombre}`}
               className="absolute bottom-2 right-2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-brand text-white shadow-md hover:bg-brand-hover active:scale-90 transition-all flex items-center justify-center cursor-pointer"
             >
@@ -221,7 +245,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           )}
 
           {/* 2. Nombre del producto completo en negrita (line-clamp-4 para no recortar gramos, medidas ni especificaciones clave) */}
-          <Link href={`/producto/${product.slug}?sku=${currentSku}`} className="block">
+          <Link href={productHref} className="block">
             <h3
               style={{ fontSize: titleSize, marginTop: lineSpacing }}
               className="font-bold text-slate-900 leading-snug line-clamp-4 min-h-[2.4em] hover:text-brand transition-colors"
@@ -241,9 +265,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             {visibleSwatches.map((v) => {
-              const isSelected =
-                v.sku === selectedVariantSku ||
-                Boolean(activeVariant.color && v.color && activeVariant.color.trim().toLowerCase() === v.color.trim().toLowerCase());
+              const isSelected = v.sku === userSelectedVariantSku;
               const swatch = getColorSwatch(v.color);
               return (
                 <button
@@ -254,7 +276,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    setSelectedVariantSku(v.sku);
+                    setUserSelectedVariantSku(v.sku);
                   }}
                   style={{
                     background: swatch.background,

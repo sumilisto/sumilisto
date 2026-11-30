@@ -546,6 +546,39 @@ export default function AdminProductosPage() {
 
       if (!res.ok) throw new Error("No se pudo cambiar la foto principal");
 
+      // Actualizar estado local inmediato en modales abiertos
+      if (editingProduct && editingProduct.id === productId) {
+        setEditingProduct((prev) => {
+          if (!prev) return null;
+          const updatedFotos = prev.fotos.map((f) => ({
+            ...f,
+            isPrimary: f.publicId === fotoId,
+          }));
+          updatedFotos.sort((a, b) => {
+            if (a.isPrimary && !b.isPrimary) return -1;
+            if (!a.isPrimary && b.isPrimary) return 1;
+            return 0;
+          });
+          return { ...prev, fotos: updatedFotos };
+        });
+      }
+
+      if (mediaProduct && mediaProduct.id === productId) {
+        setMediaProduct((prev) => {
+          if (!prev) return null;
+          const updatedFotos = prev.fotos.map((f) => ({
+            ...f,
+            isPrimary: f.publicId === fotoId,
+          }));
+          updatedFotos.sort((a, b) => {
+            if (a.isPrimary && !b.isPrimary) return -1;
+            if (!a.isPrimary && b.isPrimary) return 1;
+            return 0;
+          });
+          return { ...prev, fotos: updatedFotos };
+        });
+      }
+
       showToast("Foto principal actualizada");
       await loadProducts();
     } catch (err: any) {

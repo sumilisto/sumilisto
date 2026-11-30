@@ -277,24 +277,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const priceMayor = activeVariant.precioMayorUsd ?? 0;
   const priceGranMayor = activeVariant.precioGranMayorUsd ?? 0;
 
-  // Índice de foto/video activa en la galería
+  // Índice de foto/video activa en la galería (inicia en 0 = Portada oficial del producto)
   const [activeMediaIdx, setActiveMediaIdx] = useState<number>(() => {
-    let initialVariant = variants.find((v) => v.isAvailable) || variants[0];
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const skuParam = params.get("sku");
       if (skuParam) {
         const found = variants.find((v) => v.sku === skuParam);
-        if (found) initialVariant = found;
+        if (found?.color && product.fotos && product.fotos.length > 0) {
+          const matchIdx = product.fotos.findIndex(
+            (f) => f.varianteColor?.trim().toLowerCase() === found.color?.trim().toLowerCase()
+          );
+          if (matchIdx >= 0) return matchIdx;
+        }
       }
     }
-    if (initialVariant?.color && product.fotos && product.fotos.length > 0) {
-      const matchIdx = product.fotos.findIndex(
-        (f) => f.varianteColor?.trim().toLowerCase() === initialVariant.color?.trim().toLowerCase()
-      );
-      if (matchIdx >= 0) return matchIdx;
-    }
-    return 0;
+    return 0; // Foto de portada por defecto
   });
 
   // Registrar visita específica al producto en analítica
