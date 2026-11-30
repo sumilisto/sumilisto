@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Product } from "@/types/product";
+import { Product, ProductVariant } from "@/types/product";
 import { Badge } from "@/components/ui/Badge";
 import { formatUsd, normalizeWhatsAppPhone } from "@/lib/currency/format";
 import { useCart } from "@/lib/cart/CartContext";
@@ -11,6 +11,7 @@ import { useTheme } from "@/lib/theme/ThemeContext";
 import { Plus, Minus, AlertCircle } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
 import { getNextWholesaleQuantity, getPrevWholesaleQuantity } from "@/lib/pricing/pricing";
+import { getColorSwatch } from "@/lib/utils/colorSwatches";
 
 interface ProductCardProps {
   product: Product;
@@ -32,7 +33,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const { getItemQuantity, addItem, updateQuantity, removeItem } = useCart();
   const { theme } = useTheme();
 
-  const [selectedVariantSku] = useState<string>(
+  const [selectedVariantSku, setSelectedVariantSku] = useState<string>(
     product.variantes && product.variantes.length > 0 ? product.variantes[0].sku : product.sku
   );
 
@@ -45,7 +46,40 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const minGranMayor = activeVariant.minGranMayor ?? product.minGranMayor ?? 0;
   const minMayor = activeVariant.minMayor ?? product.minMayor ?? 1;
 
-  const primaryPhoto = product.fotos[0]?.url || "https://images.unsplash.com/photo-1584278860047-22db9ff82bed?auto=format&fit=crop&w=600&q=80";
+  // Foto de la variante activa si existe coincidencia de color, o la foto principal
+  const displayPhoto = useMemo(() => {
+    if (activeVariant.color) {
+      const match = product.fotos.find(
+        (f) => f.varianteColor?.trim().toLowerCase() === activeVariant.color?.trim().toLowerCase()
+      );
+      if (match?.url) return match.url;
+    }
+    if (activeVariant.fotos && activeVariant.fotos.length > 0 && activeVariant.fotos[0]?.url) {
+      return activeVariant.fotos[0].url;
+    }
+    return product.fotos[0]?.url || "https://images.unsplash.com/photo-1584278860047-22db9ff82bed?auto=format&fit=crop&w=600&q=80";
+  }, [activeVariant, product.fotos]);
+
+  // Variantes de color cuando aplique (más de 1 color distinto)
+  const colorVariants = useMemo(() => {
+    if (!product.variantes || product.variantes.length <= 1) return [];
+    const seen = new Set<string>();
+    const list: ProductVariant[] = [];
+    for (const v of product.variantes) {
+      const color = (v.color || "").trim();
+      if (!color) continue;
+      const key = color.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(v);
+      }
+    }
+    return list.length > 1 ? list : [];
+  }, [product.variantes]);
+
+  const MAX_VISIBLE_SWATCHES = 5;
+  const visibleSwatches = colorVariants.slice(0, MAX_VISIBLE_SWATCHES);
+  const remainingCount = colorVariants.length - MAX_VISIBLE_SWATCHES;
 
   const handleIncrement = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -85,10 +119,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     <div className="group relative flex flex-col bg-white rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.025)] hover:border-slate-200 hover:shadow-[0_8px_20px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-[0.985] transition-all duration-200 overflow-hidden">
       {/* Contenedor de la Imagen con Botón '+' o Píldora [- 50 +] */}
       <div className="relative aspect-square w-full bg-slate-50/60 overflow-hidden">
-        <Link href={`/producto/${product.slug}`} className="absolute inset-0 block">
+        <Link href={`/producto/${product.slug}?sku=${currentSku}`} className="absolute inset-0 block">
           <Image
-            src={primaryPhoto}
-            alt={`${product.nombre} - Venta al Mayor y Gran Mayor en Venezuela | Sumilisto`}
+            src={displayPhoto}
+            alt={`${product.nombre} - ${activeVariant.color ? `${activeVariant.color} · ` : ""}Venta al Mayor y Gran Mayor en Venezuela | Sumilisto`}
             fill
             unoptimized={true}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
@@ -139,7 +173,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
           ) : (
             <Link
-              href={`/producto/${product.slug}`}
+              href={`/producto/${product.slug}?sku=${currentSku}`}
               aria-label={`Seleccionar opciones y agregar ${product.nombre}`}
               className="absolute bottom-2 right-2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-brand text-white shadow-md hover:bg-brand-hover active:scale-90 transition-all flex items-center justify-center cursor-pointer"
             >
@@ -181,7 +215,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           )}
 
           {/* 2. Nombre del producto completo en negrita (line-clamp-4 para no recortar gramos, medidas ni especificaciones clave) */}
-          <Link href={`/producto/${product.slug}`} className="block">
+          <Link href={`/producto/${product.slug}?sku=${currentSku}`} className="block">
             <h3
               style={{ fontSize: titleSize, marginTop: lineSpacing }}
               className="font-bold text-slate-900 leading-snug line-clamp-4 min-h-[2.4em] hover:text-brand transition-colors"
@@ -190,6 +224,56 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </h3>
           </Link>
         </div>
+
+        {/* Variantes de Color (cuando aplique: 2 o más colores distintos) */}
+        {colorVariants.length > 1 && (
+          <div
+            className="flex items-center gap-1.5 py-1.5 flex-wrap"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            {visibleSwatches.map((v) => {
+              const isSelected =
+                v.sku === selectedVariantSku ||
+                Boolean(activeVariant.color && v.color && activeVariant.color.trim().toLowerCase() === v.color.trim().toLowerCase());
+              const swatch = getColorSwatch(v.color);
+              return (
+                <button
+                  key={v.sku}
+                  type="button"
+                  title={v.color}
+                  aria-label={`Color ${v.color}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSelectedVariantSku(v.sku);
+                  }}
+                  style={{
+                    background: swatch.background,
+                    borderColor: swatch.borderColor || "rgba(0,0,0,0.12)",
+                  }}
+                  className={`w-[18px] h-[18px] rounded-[5px] border cursor-pointer transition-all duration-150 flex-shrink-0 ${
+                    isSelected
+                      ? "ring-2 ring-brand ring-offset-1 scale-105 shadow-2xs"
+                      : "hover:scale-110 opacity-90 hover:opacity-100"
+                  }`}
+                />
+              );
+            })}
+            {remainingCount > 0 && (
+              <Link
+                href={`/producto/${product.slug}?sku=${currentSku}`}
+                onClick={(e) => e.stopPropagation()}
+                title={`Ver ${remainingCount} colores más`}
+                className="text-[11px] font-extrabold text-brand hover:underline transition-colors px-0.5 leading-none"
+              >
+                +{remainingCount}
+              </Link>
+            )}
+          </div>
+        )}
 
         {/* Bloque de Precios y Escala */}
         <div

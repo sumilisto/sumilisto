@@ -24,6 +24,7 @@ import {
   Video,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
+import { getColorSwatch } from "@/lib/utils/colorSwatches";
 
 // ──── Galería multimedia (hasta 10 fotos y 1 video) ────
 interface GalleryProps {
@@ -191,11 +192,10 @@ function ProductGallery({
                 type="button"
                 onClick={() => onSelectIndex(idx)}
                 aria-label={`Ver item ${idx + 1}`}
-                className={`relative flex-shrink-0 w-16 h-16 sm:w-18 sm:h-18 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                  isSelected
+                className={`relative flex-shrink-0 w-16 h-16 sm:w-18 sm:h-18 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${isSelected
                     ? "border-brand shadow-md scale-105 ring-2 ring-brand/20 opacity-100"
                     : "border-slate-200 opacity-60 hover:opacity-100 bg-slate-100"
-                }`}
+                  }`}
               >
                 {item.type === "photo" ? (
                   <>
@@ -240,29 +240,36 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const router = useRouter();
   const { getItemQuantity, updateQuantity } = useCart();
   const { theme } = useTheme();
-  
+
   // Lista de variantes de color
   const variants = product.variantes && product.variantes.length > 0
     ? product.variantes
     : [
-        {
-          sku: product.sku,
-          color: product.color || product.presentacion,
-          presentacion: product.presentacion,
-          precioMayorUsd: product.precioMayorUsd,
-          minMayor: product.minMayor || 50,
-          precioGranMayorUsd: product.precioGranMayorUsd,
-          minGranMayor: product.minGranMayor || 100,
-          stock: product.stock || 500,
-          status: product.status,
-          isAvailable: product.isAvailable,
-          fotos: product.fotos,
-        } as ProductVariant,
-      ];
+      {
+        sku: product.sku,
+        color: product.color || product.presentacion,
+        presentacion: product.presentacion,
+        precioMayorUsd: product.precioMayorUsd,
+        minMayor: product.minMayor || 50,
+        precioGranMayorUsd: product.precioGranMayorUsd,
+        minGranMayor: product.minGranMayor || 100,
+        stock: product.stock || 500,
+        status: product.status,
+        isAvailable: product.isAvailable,
+        fotos: product.fotos,
+      } as ProductVariant,
+    ];
 
-  const [selectedSku, setSelectedSku] = useState<string>(
-    variants.find((v) => v.isAvailable)?.sku || variants[0].sku
-  );
+  const [selectedSku, setSelectedSku] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const skuParam = params.get("sku");
+      if (skuParam && variants.some((v) => v.sku === skuParam)) {
+        return skuParam;
+      }
+    }
+    return variants.find((v) => v.isAvailable)?.sku || variants[0].sku;
+  });
 
   const activeVariant = variants.find((v) => v.sku === selectedSku) || variants[0];
   const minMayor = activeVariant.minMayor || 50;
@@ -272,7 +279,15 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
   // Índice de foto/video activa en la galería
   const [activeMediaIdx, setActiveMediaIdx] = useState<number>(() => {
-    const initialVariant = variants.find((v) => v.isAvailable) || variants[0];
+    let initialVariant = variants.find((v) => v.isAvailable) || variants[0];
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const skuParam = params.get("sku");
+      if (skuParam) {
+        const found = variants.find((v) => v.sku === skuParam);
+        if (found) initialVariant = found;
+      }
+    }
     if (initialVariant?.color && product.fotos && product.fotos.length > 0) {
       const matchIdx = product.fotos.findIndex(
         (f) => f.varianteColor?.trim().toLowerCase() === initialVariant.color?.trim().toLowerCase()
@@ -288,8 +303,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       if (
         typeof window !== "undefined" &&
         (localStorage.getItem("sumilisto_exclude_analytics") === "true" ||
-         localStorage.getItem("sumilisto_is_admin") === "true" ||
-         document.cookie.includes("sumilisto_admin_session"))
+          localStorage.getItem("sumilisto_is_admin") === "true" ||
+          document.cookie.includes("sumilisto_admin_session"))
       ) {
         return;
       }
@@ -309,8 +324,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           referrer: typeof document !== "undefined" ? document.referrer : "",
         }),
         keepalive: true,
-      }).catch(() => {});
-    } catch {}
+      }).catch(() => { });
+    } catch { }
   }, [product.slug, activeVariant.sku]);
 
   // Manejar selección de variante por botón
@@ -372,7 +387,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
   const handleAddToCart = () => {
     if (!activeVariant.isAvailable) return;
-    
+
     // Si intenta agregar más del stock disponible
     if (activeVariant.stock > 0 && totalUnits > activeVariant.stock) {
       setStockAlertMessage(`Solo quedan ${activeVariant.stock} unidades disponibles de este producto.`);
@@ -434,7 +449,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           url: window.location.href,
         });
         return;
-      } catch {}
+      } catch { }
     }
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       await navigator.clipboard.writeText(window.location.href);
@@ -469,7 +484,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
-        
+
         {/* Título y SKU - Primero en móvil */}
         <div className="flex flex-col gap-1 md:hidden">
           <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-snug">
@@ -526,21 +541,28 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               <div className="flex flex-wrap gap-2.5">
                 {variants.map((v) => {
                   const isSelected = v.sku === selectedSku;
+                  const swatch = getColorSwatch(v.color);
                   return (
                     <button
                       key={v.sku}
                       type="button"
                       onClick={() => handleSelectVariant(v)}
-                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border touch-target cursor-pointer ${
-                        isSelected
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border touch-target cursor-pointer ${isSelected
                           ? "bg-brand text-white border-brand shadow-sm scale-105"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-white"
-                      }`}
+                        }`}
                     >
-                      <span className={`w-2.5 h-2.5 rounded-full ${isSelected ? "bg-white" : "bg-brand"}`}></span>
+                      <span
+                        style={{
+                          background: swatch.background,
+                          borderColor: swatch.borderColor || "rgba(0,0,0,0.15)",
+                        }}
+                        className={`w-3.5 h-3.5 rounded-[4px] border flex-shrink-0 transition-transform ${isSelected ? "ring-2 ring-white/90 scale-110" : ""
+                          }`}
+                      />
                       <span>{v.color}</span>
                       {!v.isAvailable && (
-                        <span className="text-[10px] text-rose-300 font-normal">(Agotado)</span>
+                        <span className={`text-[10px] font-normal ${isSelected ? "text-rose-200" : "text-rose-500"}`}>(Agotado)</span>
                       )}
                     </button>
                   );
@@ -581,9 +603,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               style={{
                 backgroundColor: effectiveTier === "mayor" ? (theme.softBgColor || "#f0fdf4") : undefined,
               }}
-              className={`flex items-center justify-between p-4 cursor-pointer transition-colors ${
-                effectiveTier !== "mayor" ? "hover:bg-slate-50" : ""
-              }`}
+              className={`flex items-center justify-between p-4 cursor-pointer transition-colors ${effectiveTier !== "mayor" ? "hover:bg-slate-50" : ""
+                }`}
             >
               <div>
                 <div className="text-sm font-black text-slate-900 uppercase">
@@ -622,9 +643,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 style={{
                   backgroundColor: effectiveTier === "gran_mayor" ? (theme.softBgColor || "#f0fdf4") : undefined,
                 }}
-                className={`flex items-center justify-between p-4 cursor-pointer transition-colors ${
-                  effectiveTier !== "gran_mayor" ? "hover:bg-slate-50" : ""
-                }`}
+                className={`flex items-center justify-between p-4 cursor-pointer transition-colors ${effectiveTier !== "gran_mayor" ? "hover:bg-slate-50" : ""
+                  }`}
               >
                 <div>
                   <div className="flex items-center gap-2">
@@ -728,11 +748,10 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className={`flex-1 h-13 px-6 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.99] transition-all touch-target ${
-                    addedFeedback
+                  className={`flex-1 h-13 px-6 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.99] transition-all touch-target ${addedFeedback
                       ? "bg-emerald-600 text-white"
                       : "bg-brand hover:bg-brand-hover active:bg-brand-active text-white"
-                  }`}
+                    }`}
                 >
                   {addedFeedback ? (
                     <>
