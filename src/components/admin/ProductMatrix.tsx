@@ -1246,21 +1246,21 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 <th className="py-2.5 px-2 w-8 text-center text-slate-400 font-bold whitespace-nowrap">Exp</th>
 
                 {/* 1. PRODUCTO / PUBLICACIÓN */}
-                <th className="py-2.5 px-2 sm:px-3 relative min-w-[220px] whitespace-nowrap">
+                <th className="py-2 px-2 sm:px-3 relative min-w-[170px]">
                   <div className="inline-flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleToggleSort("nombre")}
-                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer text-left ${
                         sortField === "nombre" ? "text-brand" : "text-slate-700"
                       }`}
                       title="Ordenar por Nombre de Producto (A-Z / Z-A)"
                     >
-                      <span>Producto / Publicación</span>
+                      <span className="leading-tight block">Producto /<br />Publicación</span>
                       {sortField === "nombre" ? (
-                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand shrink-0" /> : <ArrowDown className="w-3 h-3 text-brand shrink-0" />
                       ) : (
-                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100 shrink-0" />
                       )}
                     </button>
                     <button
@@ -1269,7 +1269,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         e.stopPropagation();
                         setActiveFilterPopover(activeFilterPopover === "nombre" ? null : "nombre");
                       }}
-                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                         searchQuery.trim() || sortField === "nombre"
                           ? "bg-brand/15 text-brand"
                           : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
@@ -1333,8 +1333,8 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 </th>
 
                 {/* 2. CATEGORÍA */}
-                <th className="py-2.5 px-2 text-center relative min-w-[120px] whitespace-nowrap">
-                  <div className="inline-flex items-center justify-center gap-1.5">
+                <th className="py-2 px-1.5 text-center relative min-w-[95px]">
+                  <div className="inline-flex items-center justify-center gap-1">
                     <button
                       type="button"
                       onClick={() => handleToggleSort("categoria")}
@@ -1345,9 +1345,9 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                     >
                       <span>Categoría</span>
                       {sortField === "categoria" ? (
-                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand shrink-0" /> : <ArrowDown className="w-3 h-3 text-brand shrink-0" />
                       ) : (
-                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100 shrink-0" />
                       )}
                     </button>
                     <button
@@ -1356,7 +1356,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         e.stopPropagation();
                         setActiveFilterPopover(activeFilterPopover === "categoria" ? null : "categoria");
                       }}
-                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                         selectedCategory !== "todas" || sortField === "categoria"
                           ? "bg-brand/15 text-brand"
                           : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
@@ -1407,8 +1407,8 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 </th>
 
                 {/* 3. VARIANTES */}
-                <th className="py-2.5 px-2 text-center relative min-w-[110px] whitespace-nowrap">
-                  <div className="inline-flex items-center justify-center gap-1.5">
+                <th className="py-2 px-1.5 text-center relative min-w-[90px]">
+                  <div className="inline-flex items-center justify-center gap-1">
                     <button
                       type="button"
                       onClick={() => handleToggleSort("variantes")}
@@ -1419,9 +1419,9 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                     >
                       <span>Variantes</span>
                       {sortField === "variantes" ? (
-                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand shrink-0" /> : <ArrowDown className="w-3 h-3 text-brand shrink-0" />
                       ) : (
-                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100 shrink-0" />
                       )}
                     </button>
                     <button
@@ -1430,7 +1430,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         e.stopPropagation();
                         setActiveFilterPopover(activeFilterPopover === "variantes" ? null : "variantes");
                       }}
-                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                         columnVariantFilter !== "todos" || sortField === "variantes"
                           ? "bg-brand/15 text-brand"
                           : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
@@ -1485,8 +1485,8 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 </th>
 
                 {/* 4. STOCK */}
-                <th className="py-2.5 px-2 text-right relative min-w-[95px] whitespace-nowrap">
-                  <div className="inline-flex items-center justify-end gap-1.5">
+                <th className="py-2 px-1.5 text-right relative min-w-[75px]">
+                  <div className="inline-flex items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => handleToggleSort("stock")}
@@ -1497,9 +1497,9 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                     >
                       <span>Stock</span>
                       {sortField === "stock" ? (
-                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand shrink-0" /> : <ArrowDown className="w-3 h-3 text-brand shrink-0" />
                       ) : (
-                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100 shrink-0" />
                       )}
                     </button>
                     <button
@@ -1508,7 +1508,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         e.stopPropagation();
                         setActiveFilterPopover(activeFilterPopover === "stock" ? null : "stock");
                       }}
-                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                         columnStockFilter !== "todos" || sortField === "stock"
                           ? "bg-brand/15 text-brand"
                           : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
@@ -1593,21 +1593,21 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 </th>
 
                 {/* 5. VENTA MAYOR */}
-                <th className="py-2.5 px-2.5 text-right relative min-w-[120px] whitespace-nowrap">
-                  <div className="inline-flex items-center justify-end gap-1.5">
+                <th className="py-2 px-1.5 text-right relative min-w-[85px]">
+                  <div className="inline-flex items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => handleToggleSort("precioMayor")}
-                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer text-right ${
                         sortField === "precioMayor" ? "text-brand" : "text-slate-700"
                       }`}
                       title="Ordenar por Precio al Mayor"
                     >
-                      <span>Venta Mayor</span>
+                      <span className="leading-tight block">Venta<br />Mayor</span>
                       {sortField === "precioMayor" ? (
-                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand shrink-0" /> : <ArrowDown className="w-3 h-3 text-brand shrink-0" />
                       ) : (
-                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100 shrink-0" />
                       )}
                     </button>
                     <button
@@ -1616,7 +1616,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         e.stopPropagation();
                         setActiveFilterPopover(activeFilterPopover === "precioMayor" ? null : "precioMayor");
                       }}
-                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                         sortField === "precioMayor"
                           ? "bg-brand/15 text-brand"
                           : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
@@ -1670,21 +1670,21 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 </th>
 
                 {/* 6. VENTA G. MAYOR */}
-                <th className="py-2.5 px-2.5 text-right relative min-w-[130px] whitespace-nowrap">
-                  <div className="inline-flex items-center justify-end gap-1.5">
+                <th className="py-2 px-1.5 text-right relative min-w-[95px]">
+                  <div className="inline-flex items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => handleToggleSort("precioGranMayor")}
-                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer text-right ${
                         sortField === "precioGranMayor" ? "text-brand" : "text-slate-700"
                       }`}
                       title="Ordenar por Precio Gran Mayor"
                     >
-                      <span>Venta G. Mayor</span>
+                      <span className="leading-tight block">Venta<br />G. Mayor</span>
                       {sortField === "precioGranMayor" ? (
-                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand shrink-0" /> : <ArrowDown className="w-3 h-3 text-brand shrink-0" />
                       ) : (
-                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100 shrink-0" />
                       )}
                     </button>
                     <button
@@ -1693,7 +1693,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         e.stopPropagation();
                         setActiveFilterPopover(activeFilterPopover === "precioGranMayor" ? null : "precioGranMayor");
                       }}
-                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                         sortField === "precioGranMayor"
                           ? "bg-brand/15 text-brand"
                           : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
@@ -1747,21 +1747,21 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 </th>
 
                 {/* 7. ESTADO WEB */}
-                <th className="py-2.5 px-2 text-center relative min-w-[125px] whitespace-nowrap">
-                  <div className="inline-flex items-center justify-center gap-1.5">
+                <th className="py-2 px-1.5 text-center relative min-w-[85px]">
+                  <div className="inline-flex items-center justify-center gap-1">
                     <button
                       type="button"
                       onClick={() => handleToggleSort("activo")}
-                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer ${
+                      className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors uppercase font-black text-[10px] tracking-wider cursor-pointer text-center ${
                         sortField === "activo" ? "text-brand" : "text-slate-700"
                       }`}
                       title="Ordenar por Estado Web (Publicados primero / Ocultos primero)"
                     >
-                      <span>Estado Web</span>
+                      <span className="leading-tight block">Estado<br />Web</span>
                       {sortField === "activo" ? (
-                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand" /> : <ArrowDown className="w-3 h-3 text-brand" />
+                        sortDirection === "asc" ? <ArrowUp className="w-3 h-3 text-brand shrink-0" /> : <ArrowDown className="w-3 h-3 text-brand shrink-0" />
                       ) : (
-                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100" />
+                        <ArrowUpDown className="w-2.5 h-2.5 opacity-40 hover:opacity-100 shrink-0" />
                       )}
                     </button>
                     <button
@@ -1770,7 +1770,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         e.stopPropagation();
                         setActiveFilterPopover(activeFilterPopover === "activo" ? null : "activo");
                       }}
-                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer ${
+                      className={`matrix-filter-btn p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                         columnStatusFilter !== "todos" || sortField === "activo"
                           ? "bg-brand/15 text-brand"
                           : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
@@ -1825,7 +1825,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                 </th>
 
                 {/* Acciones */}
-                <th className="py-2.5 px-3 text-center text-slate-400 font-bold min-w-[80px] whitespace-nowrap">Acciones</th>
+                <th className="py-2 px-2 text-center text-slate-400 font-bold min-w-[70px]">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1871,9 +1871,9 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         </td>
 
                         {/* Nombre y Miniatura */}
-                        <td className="py-2.5 px-2 sm:px-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="relative w-9 h-9 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                        <td className="py-2 px-2 sm:px-3">
+                          <div className="flex items-center gap-2.5 min-w-0 max-w-[220px] md:max-w-[300px] xl:max-w-[420px]">
+                            <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
                               {product.fotos?.[0]?.url ? (
                                 <img
                                   src={product.fotos[0].url}
@@ -1901,15 +1901,15 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         </td>
 
                         {/* Categoría */}
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700">
+                        <td className="py-2 px-1.5 text-center whitespace-nowrap">
+                          <span className="inline-block px-1.5 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-slate-100 text-slate-700">
                             {product.categoria}
                           </span>
                         </td>
 
                         {/* Cantidad de Variantes / SKUs */}
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${variants.length > 1
+                        <td className="py-2 px-1.5 text-center whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold ${variants.length > 1
                             ? "bg-purple-100 text-purple-900 border border-purple-200"
                             : "bg-slate-100 text-slate-700"
                             }`}>
@@ -1919,7 +1919,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         </td>
 
                         {/* Stock Total */}
-                        <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-right whitespace-nowrap">
                           <span className={`font-black text-xs ${isLowStock ? "text-rose-600" : "text-slate-800"
                             }`}>
                             {(product.stock || 0).toLocaleString("es-VE")}
@@ -1928,7 +1928,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         </td>
 
                         {/* Precios de Venta */}
-                        <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-right whitespace-nowrap">
                           <span className="font-extrabold text-emerald-800 block text-xs">
                             {product.precioMayorUsd ? formatUsd(product.precioMayorUsd) : "$0,00"}
                           </span>
@@ -1937,7 +1937,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                           </span>
                         </td>
 
-                        <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-right whitespace-nowrap">
                           <span className="font-extrabold text-brand block text-xs">
                             {product.precioGranMayorUsd ? formatUsd(product.precioGranMayorUsd) : "$0,00"}
                           </span>
@@ -1947,23 +1947,23 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                         </td>
 
                         {/* Estado Web: Switch / Toggle */}
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-center whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(e) => togglePublication(product, e)}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-black transition-all ${product.activo
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black transition-all ${product.activo
                               ? "bg-emerald-100 text-emerald-900 hover:bg-emerald-200 border border-emerald-300"
                               : "bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300"
                               }`}
                             title="Haz clic para publicar u ocultar en la tienda web"
                           >
-                            <span className={`w-2 h-2 rounded-full ${product.activo ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+                            <span className={`w-1.5 h-1.5 rounded-full ${product.activo ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
                             <span>{product.activo ? "Publicado" : "Borrador"}</span>
                           </button>
                         </td>
 
                         {/* Acciones */}
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
                             {onOpenEditProduct && (
                               <button
