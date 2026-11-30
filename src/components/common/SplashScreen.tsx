@@ -61,7 +61,7 @@ export const SplashScreen: React.FC = () => {
         {/* Logotipo oficial Sumilisto en blanco puro con animación de carga */}
         <div className="relative w-56 sm:w-72 max-w-[80vw] h-28 sm:h-36 flex items-center justify-center splash-pulsing-logo">
           <img
-            src="/logo.png?v=7"
+            src="/logo.png?v=8"
             alt="Sumilisto"
             className="w-full h-full object-contain filter drop-shadow-md"
             loading="eager"
