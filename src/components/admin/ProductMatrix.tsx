@@ -706,19 +706,26 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
       if (autoPvpGM) finalPGM = parseFloat(autoPvpGM) || 0;
     }
 
+    const formatInputVal = (val: number | null | undefined): string => {
+      if (val === undefined || val === null) return "";
+      const n = cleanFloat(val);
+      if (n === null || n <= 0) return "";
+      return n.toFixed(2);
+    };
+
     setVariantEditForm({
       sku: variant.sku || "",
       color: variant.color || "",
       presentacion: variant.presentacion || "",
       stock: variant.stock !== undefined && variant.stock !== null ? variant.stock : ("" as any),
-      costoMayorUsd: cM > 0 ? String(cM) : (variant.costoMayorUsd !== undefined && variant.costoMayorUsd !== null ? String(variant.costoMayorUsd) : ""),
+      costoMayorUsd: cM > 0 ? cM.toFixed(2) : formatInputVal(variant.costoMayorUsd),
       minMayor: mM,
       factorMayor: initFactorM,
-      costoGranMayorUsd: cGM > 0 ? String(cGM) : (variant.costoGranMayorUsd !== undefined && variant.costoGranMayorUsd !== null ? String(variant.costoGranMayorUsd) : ""),
+      costoGranMayorUsd: cGM > 0 ? cGM.toFixed(2) : formatInputVal(variant.costoGranMayorUsd),
       minGranMayor: mGM,
       factorGranMayor: initFactorGM,
-      precioMayorUsd: finalPM > 0 ? String(finalPM) : (variant.precioMayorUsd !== undefined && variant.precioMayorUsd !== null ? String(variant.precioMayorUsd) : ""),
-      precioGranMayorUsd: finalPGM > 0 ? String(finalPGM) : (variant.precioGranMayorUsd !== undefined && variant.precioGranMayorUsd !== null ? String(variant.precioGranMayorUsd) : ""),
+      precioMayorUsd: finalPM > 0 ? finalPM.toFixed(2) : formatInputVal(variant.precioMayorUsd),
+      precioGranMayorUsd: finalPGM > 0 ? finalPGM.toFixed(2) : formatInputVal(variant.precioGranMayorUsd),
       activo: variant.activo !== false,
     });
   };
@@ -2239,16 +2246,16 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
 
       {/* 5. MODAL: Edición Rápida de Costos & Stock de una Variante */}
       {editingVariantItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95">
             {/* Header del Modal (Fijo) */}
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
+            <div className="p-3.5 sm:px-6 sm:py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
               <div>
-                <h3 className="text-base font-black text-slate-900 leading-tight">
+                <h3 className="text-sm sm:text-base font-black text-slate-900 leading-tight">
                   Editar Costos e Inventario de Variante
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {editingVariantItem.productName} · {variantEditForm.color}
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+                  <span className="font-bold text-slate-700">{editingVariantItem.productName}</span> · <span className="font-semibold text-brand">{variantEditForm.color}</span> · <span className="font-mono text-slate-400">{variantEditForm.sku}</span>
                 </p>
               </div>
               <button
@@ -2260,181 +2267,190 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
               </button>
             </div>
 
-            {/* Contenido con scroll independiente */}
-            <div className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
-              <div className="grid grid-cols-2 gap-3">
+            {/* Contenido */}
+            <div className="p-3 sm:p-5 space-y-3.5 overflow-y-auto flex-1">
+              {/* Barra Superior Compacta: SKU, Color, Stock y Estado */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end bg-slate-50/80 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">SKU Único</label>
+                  <label className="font-bold text-slate-700 block mb-1 text-[10px] uppercase tracking-wider">SKU Único</label>
                   <input
                     type="text"
                     value={variantEditForm.sku}
                     onChange={(e) => setVariantEditForm({ ...variantEditForm, sku: e.target.value })}
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs font-bold"
+                    className="w-full h-8 px-2.5 rounded-lg bg-white border border-slate-300 font-mono text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Color / Presentación</label>
+                  <label className="font-bold text-slate-700 block mb-1 text-[10px] uppercase tracking-wider">Color / Variante</label>
                   <input
                     type="text"
                     value={variantEditForm.color}
                     onChange={(e) => setVariantEditForm({ ...variantEditForm, color: e.target.value })}
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 font-bold"
+                    className="w-full h-8 px-2.5 rounded-lg bg-white border border-slate-300 font-bold text-xs"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Stock Disponible (Unidades)</label>
-                <input
-                  type="number"
-                  value={variantEditForm.stock}
-                  onChange={(e) => setVariantEditForm({ ...variantEditForm, stock: Number(e.target.value) })}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 font-black text-sm text-slate-900"
-                />
-              </div>
-
-              {/* Bloque de Costos y Factores de Ganancia */}
-              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-amber-200/80 pb-2">
-                  <span className="font-black text-amber-900 text-xs flex items-center gap-1.5">
-                    <DollarSign className="w-3.5 h-3.5" /> Estructura de Costos, IVA y Crédito Fiscal
-                  </span>
-                  <span className="text-[10px] text-amber-900 font-extrabold bg-amber-100/90 px-2.5 py-0.5 rounded-lg border border-amber-300/80 self-start sm:self-auto">
-                    Fórmula: (Costo ÷ Factor) × 1.16 IVA = PVP
-                  </span>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1 text-[10px] uppercase tracking-wider">Stock (Unidades)</label>
+                  <input
+                    type="number"
+                    value={variantEditForm.stock}
+                    onChange={(e) => setVariantEditForm({ ...variantEditForm, stock: Number(e.target.value) })}
+                    className="w-full h-8 px-2.5 rounded-lg bg-white border border-slate-300 font-black text-xs text-slate-900"
+                  />
                 </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1 text-[10px] uppercase tracking-wider">Estado Tienda Web</label>
+                  <button
+                    type="button"
+                    onClick={() => setVariantEditForm({ ...variantEditForm, activo: !variantEditForm.activo })}
+                    className={`w-full h-8 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
+                      variantEditForm.activo
+                        ? "bg-emerald-700 text-white border-emerald-800 shadow-2xs"
+                        : "bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100"
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${variantEditForm.activo ? "bg-emerald-300" : "bg-rose-500"}`} />
+                    <span>{variantEditForm.activo ? "🟢 Publicado" : "🔴 Agotado"}</span>
+                  </button>
+                </div>
+              </div>
 
-                {/* Fila Mayor */}
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-extrabold text-[11px] text-amber-950 uppercase tracking-wide">
-                        1. Venta al Mayor
-                      </span>
-                      {(() => {
-                        const pct = getMarginPctFromFactor(variantEditForm.factorMayor || "");
-                        return pct !== null ? (
-                          <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-black text-[10px]">
-                            +{pct}% ganancia
-                          </span>
-                        ) : null;
-                      })()}
+              {/* Cuadrícula Comparativa: Venta al Mayor & Gran Mayor Lado a Lado */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {/* 1. VENTA AL MAYOR */}
+                <div className="p-3 sm:p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/90 space-y-2.5 flex flex-col justify-between shadow-2xs">
+                  <div className="space-y-2.5">
+                    {/* Header Venta al Mayor */}
+                    <div className="flex flex-wrap items-center justify-between gap-1 border-b border-amber-200/70 pb-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-black text-xs text-amber-950 uppercase tracking-wide">
+                          1. Venta al Mayor
+                        </span>
+                        {(() => {
+                          const pct = getMarginPctFromFactor(variantEditForm.factorMayor || "");
+                          return pct !== null ? (
+                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-black text-[10px]">
+                              +{pct}% ganancia
+                            </span>
+                          ) : null;
+                        })()}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-amber-800 font-bold mr-0.5">Margen:</span>
+                        {[15, 20, 25, 30, 35].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => {
+                              const factor = ((100 - pct) / 100).toFixed(2);
+                              const auto = computePvpFromFactor(variantEditForm.costoMayorUsd, factor);
+                              setVariantEditForm({
+                                ...variantEditForm,
+                                factorMayor: factor,
+                                precioMayorUsd: auto || variantEditForm.precioMayorUsd,
+                              });
+                            }}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-black transition-all ${
+                              getMarginPctFromFactor(variantEditForm.factorMayor || "") === pct
+                                ? "bg-amber-600 text-white shadow-2xs"
+                                : "bg-white text-amber-900 border border-amber-300 hover:bg-amber-100"
+                            }`}
+                          >
+                            {pct}%
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-amber-800 font-bold mr-0.5">Margen:</span>
-                      {[15, 20, 25, 30, 35].map((pct) => (
-                        <button
-                          key={pct}
-                          type="button"
-                          onClick={() => {
-                            const factor = ((100 - pct) / 100).toFixed(2);
-                            const auto = computePvpFromFactor(variantEditForm.costoMayorUsd, factor);
+
+                    {/* Inputs 2x2 */}
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <label className="font-bold text-amber-900 block mb-1">Costo Mayor ($)</label>
+                        <input
+                          type="text"
+                          value={variantEditForm.costoMayorUsd}
+                          onChange={(e) => {
+                            const newCost = e.target.value;
+                            const auto = computePvpFromFactor(newCost, variantEditForm.factorMayor || "0.70");
                             setVariantEditForm({
                               ...variantEditForm,
-                              factorMayor: factor,
+                              costoMayorUsd: newCost,
                               precioMayorUsd: auto || variantEditForm.precioMayorUsd,
                             });
                           }}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-black transition-all ${
-                            getMarginPctFromFactor(variantEditForm.factorMayor || "") === pct
-                              ? "bg-amber-600 text-white shadow-2xs"
-                              : "bg-white text-amber-900 border border-amber-300 hover:bg-amber-100"
-                          }`}
-                        >
-                          {pct}%
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    <div>
-                      <label className="font-bold text-amber-900 block mb-1">Costo Mayor ($)</label>
-                      <input
-                        type="text"
-                        value={variantEditForm.costoMayorUsd}
-                        onChange={(e) => {
-                          const newCost = e.target.value;
-                          const auto = computePvpFromFactor(newCost, variantEditForm.factorMayor || "0.70");
-                          setVariantEditForm({
-                            ...variantEditForm,
-                            costoMayorUsd: newCost,
-                            precioMayorUsd: auto || variantEditForm.precioMayorUsd,
-                          });
-                        }}
-                        placeholder="Ej: 22.00"
-                        className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-amber-900 block mb-1">Factor / Margen</label>
-                      <input
-                        type="text"
-                        value={variantEditForm.factorMayor || ""}
-                        onChange={(e) => {
-                          const newFactor = e.target.value;
-                          const auto = computePvpFromFactor(variantEditForm.costoMayorUsd, newFactor);
-                          setVariantEditForm({
-                            ...variantEditForm,
-                            factorMayor: newFactor,
-                            precioMayorUsd: auto || variantEditForm.precioMayorUsd,
-                          });
-                        }}
-                        placeholder="0.80 o 20"
-                        className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold text-center"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-amber-900 block mb-1">Cant. Mayor (Unds)</label>
-                      <input
-                        type="number"
-                        value={variantEditForm.minMayor !== undefined && variantEditForm.minMayor !== "" ? variantEditForm.minMayor : ""}
-                        onChange={(e) => setVariantEditForm({ ...variantEditForm, minMayor: e.target.value === "" ? "" : Number(e.target.value) })}
-                        placeholder="Ej: 50"
-                        className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-extrabold text-emerald-900 block mb-1">PVP Mayor ($ con IVA)</label>
-                      <input
-                        type="text"
-                        value={variantEditForm.precioMayorUsd}
-                        onChange={(e) => {
-                          const newPvp = e.target.value;
-                          const cost = cleanFloat(variantEditForm.costoMayorUsd) || 0;
-                          const pvp = cleanFloat(newPvp) || 0;
-                          let updatedFactor = variantEditForm.factorMayor;
-                          if (cost > 0 && pvp > 0) {
-                            const neto = pvp / 1.16;
-                            updatedFactor = (cost / neto).toFixed(2);
-                          }
-                          setVariantEditForm({
-                            ...variantEditForm,
-                            precioMayorUsd: newPvp,
-                            factorMayor: updatedFactor,
-                          });
-                        }}
-                        placeholder="Ej: 37.70"
-                        className="w-full h-9 px-3 rounded-xl bg-emerald-50/70 border border-emerald-400 font-black text-emerald-900 focus:bg-white"
-                      />
+                          placeholder="Ej: 22.00"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-white border border-amber-300 font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-amber-900 block mb-1">Factor / Margen</label>
+                        <input
+                          type="text"
+                          value={variantEditForm.factorMayor || ""}
+                          onChange={(e) => {
+                            const newFactor = e.target.value;
+                            const auto = computePvpFromFactor(variantEditForm.costoMayorUsd, newFactor);
+                            setVariantEditForm({
+                              ...variantEditForm,
+                              factorMayor: newFactor,
+                              precioMayorUsd: auto || variantEditForm.precioMayorUsd,
+                            });
+                          }}
+                          placeholder="0.70 o 30"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-white border border-amber-300 font-bold text-center"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-amber-900 block mb-1">Cant. Mayor (Unds)</label>
+                        <input
+                          type="number"
+                          value={variantEditForm.minMayor !== undefined && variantEditForm.minMayor !== "" ? variantEditForm.minMayor : ""}
+                          onChange={(e) => setVariantEditForm({ ...variantEditForm, minMayor: e.target.value === "" ? "" : Number(e.target.value) })}
+                          placeholder="Ej: 50"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-white border border-amber-300 font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-extrabold text-emerald-900 block mb-1">PVP Mayor ($ con IVA)</label>
+                        <input
+                          type="text"
+                          value={variantEditForm.precioMayorUsd}
+                          onChange={(e) => {
+                            const newPvp = e.target.value;
+                            const cost = cleanFloat(variantEditForm.costoMayorUsd) || 0;
+                            const pvp = cleanFloat(newPvp) || 0;
+                            let updatedFactor = variantEditForm.factorMayor;
+                            if (cost > 0 && pvp > 0) {
+                              const neto = pvp / 1.16;
+                              updatedFactor = (cost / neto).toFixed(2);
+                            }
+                            setVariantEditForm({
+                              ...variantEditForm,
+                              precioMayorUsd: newPvp,
+                              factorMayor: updatedFactor,
+                            });
+                          }}
+                          placeholder="Ej: 37.70"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-emerald-50/80 border border-emerald-400 font-black text-emerald-900 focus:bg-white"
+                        />
+                      </div>
                     </div>
                   </div>
 
                   {/* Desglose Fiscal Mayor */}
                   {(() => {
                     const b = computeFiscalBreakdown(variantEditForm.costoMayorUsd, variantEditForm.factorMayor, variantEditForm.precioMayorUsd);
-                    if (b.cost <= 0 && b.pvp <= 0) return null;
                     return (
-                      <div className="p-2.5 rounded-xl bg-white/95 border border-amber-300/80 text-[10px] space-y-1.5 shadow-2xs">
+                      <div className="p-2 sm:p-2.5 rounded-xl bg-white/95 border border-amber-300/80 text-[10px] space-y-1.5 shadow-2xs mt-2">
                         <div className="flex items-center justify-between text-amber-950 font-bold border-b border-amber-100 pb-1">
                           <span className="flex items-center gap-1 font-black text-amber-900">
-                            <Receipt className="w-3.5 h-3.5 text-amber-700" /> Desglose Fiscal Mayor (Base Imponible &amp; IVA 16%)
+                            <Receipt className="w-3.5 h-3.5 text-amber-700" /> Desglose Fiscal Mayor (IVA 16%)
                           </span>
                           <span className="text-[10px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-black">
-                            PVP con IVA: ${b.pvp.toFixed(2)}
+                            PVP: ${b.pvp.toFixed(2)}
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-slate-600">
+                        <div className="grid grid-cols-2 gap-1 text-slate-600">
                           <div className="bg-slate-50 p-1.5 rounded-lg border border-slate-200">
                             <span className="text-[9px] text-slate-500 block font-bold">Base Imponible:</span>
                             <strong className="text-slate-900 text-xs">${b.neto.toFixed(2)}</strong>
@@ -2448,175 +2464,180 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                             <strong className="text-blue-800 text-xs">+${b.debitoFiscal.toFixed(2)}</strong>
                           </div>
                           <div className="bg-purple-50/70 p-1.5 rounded-lg border border-purple-200">
-                            <span className="text-[9px] text-purple-800 block font-bold">A pagar SENIAT (Débito - Crédito):</span>
+                            <span className="text-[9px] text-purple-800 block font-bold">A pagar SENIAT:</span>
                             <strong className="text-purple-800 text-xs">${b.ivaSeniat.toFixed(2)}</strong>
                           </div>
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-100 text-[10px] font-bold">
-                          <span className="text-emerald-700 flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Factura Fiscal: Ganancia real <strong>${b.profitFactura.toFixed(2)}</strong>
-                          </span>
-                          <span className="text-blue-700 flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Nota de Entrega: Ganancia total <strong>${b.profitNota.toFixed(2)}</strong> (IVA en caja)
-                          </span>
+                        <div className="pt-1 border-t border-slate-100 text-[9.5px] font-bold space-y-0.5">
+                          <div className="text-emerald-700 flex items-center justify-between">
+                            <span>Factura Fiscal (Ganancia real):</span>
+                            <strong className="text-[11px]">${b.profitFactura.toFixed(2)}</strong>
+                          </div>
+                          <div className="text-blue-700 flex items-center justify-between">
+                            <span>Nota de Entrega (Ganancia caja):</span>
+                            <strong className="text-[11px]">${b.profitNota.toFixed(2)}</strong>
+                          </div>
                         </div>
                       </div>
                     );
                   })()}
                 </div>
 
-                {/* Fila Gran Mayor */}
-                <div className="space-y-1.5 pt-2 border-t border-amber-200/70">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-extrabold text-[11px] text-amber-950 uppercase tracking-wide">
-                        2. Gran Mayor (Volumen)
-                      </span>
-                      {(() => {
-                        const pct = getMarginPctFromFactor(variantEditForm.factorGranMayor || "");
-                        return pct !== null ? (
-                          <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-black text-[10px]">
-                            +{pct}% ganancia
-                          </span>
-                        ) : null;
-                      })()}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const cM = cleanFloat(variantEditForm.costoMayorUsd) || 0;
-                          const mM = cleanInt(variantEditForm.minMayor) || 1;
-                          const mGM = cleanInt(variantEditForm.minGranMayor) || 1;
-                          if (cM > 0 && mM > 0 && mGM > 0) {
-                            const autoCost = Number(((cM / mM) * mGM).toFixed(2));
-                            const autoPvp = computePvpFromFactor(String(autoCost), variantEditForm.factorGranMayor || "0.80");
-                            setVariantEditForm({
-                              ...variantEditForm,
-                              costoGranMayorUsd: String(autoCost),
-                              precioGranMayorUsd: autoPvp || variantEditForm.precioGranMayorUsd,
-                            });
-                          }
-                        }}
-                        title="Calcula costo y precio de Gran Mayor proporcionalmente a la cantidad desde Costo Mayor"
-                        className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>⚡ Escalar desde Mayor</span>
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-amber-800 font-bold mr-0.5">Margen:</span>
-                      {[10, 15, 20, 25].map((pct) => (
+                {/* 2. GRAN MAYOR (VOLUMEN) */}
+                <div className="p-3 sm:p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/90 space-y-2.5 flex flex-col justify-between shadow-2xs">
+                  <div className="space-y-2.5">
+                    {/* Header Gran Mayor */}
+                    <div className="flex flex-wrap items-center justify-between gap-1 border-b border-emerald-200/70 pb-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-black text-xs text-emerald-950 uppercase tracking-wide">
+                          2. Gran Mayor (Volumen)
+                        </span>
+                        {(() => {
+                          const pct = getMarginPctFromFactor(variantEditForm.factorGranMayor || "");
+                          return pct !== null ? (
+                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-black text-[10px]">
+                              +{pct}% ganancia
+                            </span>
+                          ) : null;
+                        })()}
                         <button
-                          key={pct}
                           type="button"
                           onClick={() => {
-                            const factor = ((100 - pct) / 100).toFixed(2);
-                            const auto = computePvpFromFactor(variantEditForm.costoGranMayorUsd, factor);
+                            const cM = cleanFloat(variantEditForm.costoMayorUsd) || 0;
+                            const mM = cleanInt(variantEditForm.minMayor) || 1;
+                            const mGM = cleanInt(variantEditForm.minGranMayor) || 1;
+                            if (cM > 0 && mM > 0 && mGM > 0) {
+                              const autoCost = Number(((cM / mM) * mGM).toFixed(2));
+                              const autoPvp = computePvpFromFactor(String(autoCost), variantEditForm.factorGranMayor || "0.80");
+                              setVariantEditForm({
+                                ...variantEditForm,
+                                costoGranMayorUsd: autoCost.toFixed(2),
+                                precioGranMayorUsd: autoPvp || variantEditForm.precioGranMayorUsd,
+                              });
+                            }
+                          }}
+                          title="Calcula costo y precio de Gran Mayor proporcionalmente a la cantidad desde Costo Mayor"
+                          className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>⚡ Escalar desde Mayor</span>
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-emerald-800 font-bold mr-0.5">Margen:</span>
+                        {[10, 15, 20, 25].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => {
+                              const factor = ((100 - pct) / 100).toFixed(2);
+                              const auto = computePvpFromFactor(variantEditForm.costoGranMayorUsd, factor);
+                              setVariantEditForm({
+                                ...variantEditForm,
+                                factorGranMayor: factor,
+                                precioGranMayorUsd: auto || variantEditForm.precioGranMayorUsd,
+                              });
+                            }}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-black transition-all ${
+                              getMarginPctFromFactor(variantEditForm.factorGranMayor || "") === pct
+                                ? "bg-emerald-700 text-white shadow-2xs"
+                                : "bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100"
+                            }`}
+                          >
+                            {pct}%
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Inputs 2x2 */}
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <label className="font-bold text-emerald-950 block mb-1">Costo Gran Mayor ($)</label>
+                        <input
+                          type="text"
+                          value={variantEditForm.costoGranMayorUsd}
+                          onChange={(e) => {
+                            const newCost = e.target.value;
+                            const auto = computePvpFromFactor(newCost, variantEditForm.factorGranMayor || "0.80");
                             setVariantEditForm({
                               ...variantEditForm,
-                              factorGranMayor: factor,
+                              costoGranMayorUsd: newCost,
                               precioGranMayorUsd: auto || variantEditForm.precioGranMayorUsd,
                             });
                           }}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-black transition-all ${
-                            getMarginPctFromFactor(variantEditForm.factorGranMayor || "") === pct
-                              ? "bg-amber-600 text-white shadow-2xs"
-                              : "bg-white text-amber-900 border border-amber-300 hover:bg-amber-100"
-                          }`}
-                        >
-                          {pct}%
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    <div>
-                      <label className="font-bold text-amber-900 block mb-1">Costo Gran Mayor ($)</label>
-                      <input
-                        type="text"
-                        value={variantEditForm.costoGranMayorUsd}
-                        onChange={(e) => {
-                          const newCost = e.target.value;
-                          const auto = computePvpFromFactor(newCost, variantEditForm.factorGranMayor || "0.80");
-                          setVariantEditForm({
-                            ...variantEditForm,
-                            costoGranMayorUsd: newCost,
-                            precioGranMayorUsd: auto || variantEditForm.precioGranMayorUsd,
-                          });
-                        }}
-                        placeholder="Ej: 68.25"
-                        className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-amber-900 block mb-1">Factor / Margen</label>
-                      <input
-                        type="text"
-                        value={variantEditForm.factorGranMayor || ""}
-                        onChange={(e) => {
-                          const newFactor = e.target.value;
-                          const auto = computePvpFromFactor(variantEditForm.costoGranMayorUsd, newFactor);
-                          setVariantEditForm({
-                            ...variantEditForm,
-                            factorGranMayor: newFactor,
-                            precioGranMayorUsd: auto || variantEditForm.precioGranMayorUsd,
-                          });
-                        }}
-                        placeholder="0.80 o 20"
-                        className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold text-center"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-amber-900 block mb-1">Cant. Gran Mayor (Unds)</label>
-                      <input
-                        type="number"
-                        value={variantEditForm.minGranMayor !== undefined && variantEditForm.minGranMayor !== "" ? variantEditForm.minGranMayor : ""}
-                        onChange={(e) => setVariantEditForm({ ...variantEditForm, minGranMayor: e.target.value === "" ? "" : Number(e.target.value) })}
-                        placeholder="Ej: 150"
-                        className="w-full h-9 px-3 rounded-xl bg-white border border-amber-300 font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-extrabold text-emerald-900 block mb-1">PVP Gran Mayor ($ con IVA)</label>
-                      <input
-                        type="text"
-                        value={variantEditForm.precioGranMayorUsd}
-                        onChange={(e) => {
-                          const newPvp = e.target.value;
-                          const cost = cleanFloat(variantEditForm.costoGranMayorUsd) || 0;
-                          const pvp = cleanFloat(newPvp) || 0;
-                          let updatedFactor = variantEditForm.factorGranMayor;
-                          if (cost > 0 && pvp > 0) {
-                            const neto = pvp / 1.16;
-                            updatedFactor = (cost / neto).toFixed(2);
-                          }
-                          setVariantEditForm({
-                            ...variantEditForm,
-                            precioGranMayorUsd: newPvp,
-                            factorGranMayor: updatedFactor,
-                          });
-                        }}
-                        placeholder="Ej: 84.51"
-                        className="w-full h-9 px-3 rounded-xl bg-emerald-50/70 border border-emerald-400 font-black text-brand focus:bg-white"
-                      />
+                          placeholder="Ej: 58.28"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-white border border-emerald-300 font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-emerald-950 block mb-1">Factor / Margen</label>
+                        <input
+                          type="text"
+                          value={variantEditForm.factorGranMayor || ""}
+                          onChange={(e) => {
+                            const newFactor = e.target.value;
+                            const auto = computePvpFromFactor(variantEditForm.costoGranMayorUsd, newFactor);
+                            setVariantEditForm({
+                              ...variantEditForm,
+                              factorGranMayor: newFactor,
+                              precioGranMayorUsd: auto || variantEditForm.precioGranMayorUsd,
+                            });
+                          }}
+                          placeholder="0.80 o 20"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-white border border-emerald-300 font-bold text-center"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-emerald-950 block mb-1">Cant. Gran Mayor (Unds)</label>
+                        <input
+                          type="number"
+                          value={variantEditForm.minGranMayor !== undefined && variantEditForm.minGranMayor !== "" ? variantEditForm.minGranMayor : ""}
+                          onChange={(e) => setVariantEditForm({ ...variantEditForm, minGranMayor: e.target.value === "" ? "" : Number(e.target.value) })}
+                          placeholder="Ej: 150"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-white border border-emerald-300 font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-extrabold text-brand block mb-1">PVP Gran Mayor ($ con IVA)</label>
+                        <input
+                          type="text"
+                          value={variantEditForm.precioGranMayorUsd}
+                          onChange={(e) => {
+                            const newPvp = e.target.value;
+                            const cost = cleanFloat(variantEditForm.costoGranMayorUsd) || 0;
+                            const pvp = cleanFloat(newPvp) || 0;
+                            let updatedFactor = variantEditForm.factorGranMayor;
+                            if (cost > 0 && pvp > 0) {
+                              const neto = pvp / 1.16;
+                              updatedFactor = (cost / neto).toFixed(2);
+                            }
+                            setVariantEditForm({
+                              ...variantEditForm,
+                              precioGranMayorUsd: newPvp,
+                              factorGranMayor: updatedFactor,
+                            });
+                          }}
+                          placeholder="Ej: 84.51"
+                          className="w-full h-8 sm:h-9 px-2.5 rounded-xl bg-emerald-50/80 border border-emerald-400 font-black text-brand focus:bg-white"
+                        />
+                      </div>
                     </div>
                   </div>
 
                   {/* Desglose Fiscal Gran Mayor */}
                   {(() => {
                     const b = computeFiscalBreakdown(variantEditForm.costoGranMayorUsd, variantEditForm.factorGranMayor, variantEditForm.precioGranMayorUsd);
-                    if (b.cost <= 0 && b.pvp <= 0) return null;
                     return (
-                      <div className="p-2.5 rounded-xl bg-white/95 border border-emerald-300/80 text-[10px] space-y-1.5 shadow-2xs">
+                      <div className="p-2 sm:p-2.5 rounded-xl bg-white/95 border border-emerald-300/80 text-[10px] space-y-1.5 shadow-2xs mt-2">
                         <div className="flex items-center justify-between text-emerald-950 font-bold border-b border-emerald-100 pb-1">
                           <span className="flex items-center gap-1 font-black text-emerald-900">
-                            <Receipt className="w-3.5 h-3.5 text-emerald-700" /> Desglose Fiscal Gran Mayor (Base Imponible &amp; IVA 16%)
+                            <Receipt className="w-3.5 h-3.5 text-emerald-700" /> Desglose Fiscal Gran Mayor (IVA 16%)
                           </span>
                           <span className="text-[10px] bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded font-black">
-                            PVP con IVA: ${b.pvp.toFixed(2)}
+                            PVP: ${b.pvp.toFixed(2)}
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-slate-600">
+                        <div className="grid grid-cols-2 gap-1 text-slate-600">
                           <div className="bg-slate-50 p-1.5 rounded-lg border border-slate-200">
                             <span className="text-[9px] text-slate-500 block font-bold">Base Imponible GM:</span>
                             <strong className="text-slate-900 text-xs">${b.neto.toFixed(2)}</strong>
@@ -2630,65 +2651,29 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                             <strong className="text-blue-800 text-xs">+${b.debitoFiscal.toFixed(2)}</strong>
                           </div>
                           <div className="bg-purple-50/70 p-1.5 rounded-lg border border-purple-200">
-                            <span className="text-[9px] text-purple-800 block font-bold">A pagar SENIAT (Débito - Crédito):</span>
+                            <span className="text-[9px] text-purple-800 block font-bold">A pagar SENIAT:</span>
                             <strong className="text-purple-800 text-xs">${b.ivaSeniat.toFixed(2)}</strong>
                           </div>
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-slate-100 text-[10px] font-bold">
-                          <span className="text-emerald-700 flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Factura Fiscal: Ganancia real <strong>${b.profitFactura.toFixed(2)}</strong>
-                          </span>
-                          <span className="text-blue-700 flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Nota de Entrega: Ganancia total <strong>${b.profitNota.toFixed(2)}</strong> (IVA en caja)
-                          </span>
+                        <div className="pt-1 border-t border-slate-100 text-[9.5px] font-bold space-y-0.5">
+                          <div className="text-emerald-700 flex items-center justify-between">
+                            <span>Factura Fiscal (Ganancia real):</span>
+                            <strong className="text-[11px]">${b.profitFactura.toFixed(2)}</strong>
+                          </div>
+                          <div className="text-blue-700 flex items-center justify-between">
+                            <span>Nota de Entrega (Ganancia caja):</span>
+                            <strong className="text-[11px]">${b.profitNota.toFixed(2)}</strong>
+                          </div>
                         </div>
                       </div>
                     );
                   })()}
                 </div>
               </div>
-
-              {/* Bloque Disponibilidad en Tienda Web */}
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="font-black text-slate-800 text-xs block">
-                  Disponibilidad en la Tienda Web
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setVariantEditForm({ ...variantEditForm, activo: true })}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                      variantEditForm.activo
-                        ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    <span>🟢 Disponible</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVariantEditForm({ ...variantEditForm, activo: false })}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                      !variantEditForm.activo
-                        ? "bg-rose-700 text-white border-rose-700 shadow-xs"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-rose-400" />
-                    <span>🔴 Marcar como Agotado</span>
-                  </button>
-                </div>
-                <p className="text-[10px] text-slate-500">
-                  {variantEditForm.activo
-                    ? "Los clientes pueden ver este color y agregarlo al carrito normalmente."
-                    : "Los clientes verán este color marcado como (Agotado) y no podrán comprarlo."}
-                </p>
-              </div>
             </div>
 
             {/* Footer del Modal (Fijo) */}
-            <div className="flex items-center justify-end gap-3 p-4 sm:px-6 border-t border-slate-100 bg-slate-50/80 shrink-0">
+            <div className="flex items-center justify-end gap-3 p-3.5 sm:px-6 border-t border-slate-100 bg-slate-50/80 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditingVariantItem(null)}
