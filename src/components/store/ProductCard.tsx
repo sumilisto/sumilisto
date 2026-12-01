@@ -236,53 +236,60 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         className="flex flex-col flex-1 justify-between"
       >
         <div>
-          {/* 1. Variantes de Color (cuando aplique: 2 o más colores distintos) */}
-          {colorVariants.length > 1 && (
-            <div
-              className="flex items-center gap-1.5 pb-1.5 flex-wrap"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
-              {visibleSwatches.map((v) => {
-                const isSelected = v.sku === userSelectedVariantSku;
-                const swatch = getColorSwatch(v.color);
-                return (
-                  <button
-                    key={v.sku}
-                    type="button"
-                    title={v.color}
-                    aria-label={`Color ${v.color}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setUserSelectedVariantSku(v.sku);
-                    }}
-                    style={{
-                      background: swatch.background,
-                      borderColor: swatch.borderColor || "rgba(0,0,0,0.12)",
-                    }}
-                    className={`w-[18px] h-[18px] rounded-[5px] border cursor-pointer transition-all duration-150 flex-shrink-0 ${
-                      isSelected
-                        ? "ring-2 ring-brand ring-offset-1 scale-105 shadow-2xs"
-                        : "hover:scale-110 opacity-90 hover:opacity-100"
-                    }`}
-                  />
-                );
-              })}
-              {remainingCount > 0 && (
-                <Link
-                  href={`/producto/${product.slug}?sku=${currentSku}`}
-                  onClick={(e) => e.stopPropagation()}
-                  title={`Ver ${remainingCount} colores más`}
-                  className="text-[11px] font-extrabold text-brand hover:underline transition-colors px-0.5 leading-none"
-                >
-                  +{remainingCount}
-                </Link>
-              )}
-            </div>
-          )}
+          {/* 1. Variantes de Color (se reserva altura mínima de 24px para alinear Categoría y Título entre todas las tarjetas) */}
+          <div
+            aria-hidden={colorVariants.length <= 1 || undefined}
+            className="flex items-center gap-1.5 pb-1.5 flex-wrap min-h-[24px]"
+            onClick={
+              colorVariants.length > 1
+                ? (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                : undefined
+            }
+          >
+            {colorVariants.length > 1 && (
+              <>
+                {visibleSwatches.map((v) => {
+                  const isSelected = v.sku === userSelectedVariantSku;
+                  const swatch = getColorSwatch(v.color);
+                  return (
+                    <button
+                      key={v.sku}
+                      type="button"
+                      title={v.color}
+                      aria-label={`Color ${v.color}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setUserSelectedVariantSku(v.sku);
+                      }}
+                      style={{
+                        background: swatch.background,
+                        borderColor: swatch.borderColor || "rgba(0,0,0,0.12)",
+                      }}
+                      className={`w-[18px] h-[18px] rounded-[5px] border cursor-pointer transition-all duration-150 flex-shrink-0 ${
+                        isSelected
+                          ? "ring-2 ring-brand ring-offset-1 scale-105 shadow-2xs"
+                          : "hover:scale-110 opacity-90 hover:opacity-100"
+                      }`}
+                    />
+                  );
+                })}
+                {remainingCount > 0 && (
+                  <Link
+                    href={`/producto/${product.slug}?sku=${currentSku}`}
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Ver ${remainingCount} colores más`}
+                    className="text-[11px] font-extrabold text-brand hover:underline transition-colors px-0.5 leading-none"
+                  >
+                    +{remainingCount}
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
 
           {/* 2. Categoría en gris neutro sutil para no competir con el verde de acción */}
           {product.categoria && (
