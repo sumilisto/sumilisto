@@ -1,5 +1,7 @@
 "use client";
 
+// ProductCard layout: Photo -> Variants -> Category -> Title -> Pricing
+
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
