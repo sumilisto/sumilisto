@@ -88,8 +88,13 @@ export const InstantSearchModal: React.FC<InstantSearchModalProps> = ({
       const matchTags = product.etiquetas?.some((tag) =>
         normalizeSearchString(tag).includes(normalizedQuery)
       );
+      const matchVariant = product.variantes?.some(
+        (v) =>
+          normalizeSearchString(v.sku || "").includes(normalizedQuery) ||
+          normalizeSearchString(v.color || "").includes(normalizedQuery)
+      );
 
-      return matchName || matchSku || matchCat || matchSub || matchTags;
+      return matchName || matchSku || matchCat || matchSub || matchTags || matchVariant;
     });
 
     setResults(filtered.slice(0, 8)); // Top 8 resultados rápidos
@@ -129,13 +134,13 @@ export const InstantSearchModal: React.FC<InstantSearchModalProps> = ({
 
   const handleProductSelect = (
     e: React.MouseEvent<HTMLAnchorElement>,
-    productSlug: string
+    productHref: string
   ) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     isPushedRef.current = false;
     onClose();
-    router.replace(`/producto/${productSlug}`);
+    router.push(productHref);
   };
 
   if (!isOpen) return null;
@@ -210,12 +215,26 @@ export const InstantSearchModal: React.FC<InstantSearchModalProps> = ({
             </div>
           ) : (
             results.map((product) => {
-              const vesAmount = calculateVesTotal(product.precioMayorUsd ?? 0, bcvRate);
+              const normalizedQuery = normalizeSearchString(query);
+              const matchedVariant = product.variantes?.find(
+                (v) =>
+                  normalizeSearchString(v.sku || "").includes(normalizedQuery) ||
+                  normalizeSearchString(v.color || "").includes(normalizedQuery)
+              );
+              const productHref = matchedVariant
+                ? `/producto/${product.slug}?sku=${encodeURIComponent(matchedVariant.sku)}`
+                : `/producto/${product.slug}`;
+              const displayPrice =
+                matchedVariant?.precioMayorUsd ??
+                product.precioMayorUsd ??
+                product.variantes?.find((v) => v.isAvailable)?.precioMayorUsd ??
+                0;
+              const vesAmount = calculateVesTotal(displayPrice, bcvRate);
               return (
                 <Link
                   key={product.sku}
-                  href={`/producto/${product.slug}`}
-                  onClick={(e) => handleProductSelect(e, product.slug)}
+                  href={productHref}
+                  onClick={(e) => handleProductSelect(e, productHref)}
                   className="flex items-center gap-3.5 py-3 hover:bg-slate-50 rounded-xl px-2 transition-colors group"
                 >
                   <div className="relative w-14 h-14 rounded-lg bg-slate-100 overflow-hidden flex-shrink-0 border border-slate-200">
@@ -223,6 +242,7 @@ export const InstantSearchModal: React.FC<InstantSearchModalProps> = ({
                       src={product.fotos[0]?.url || "https://images.unsplash.com/photo-1584278860047-22db9ff82bed?auto=format&fit=crop&w=200&q=80"}
                       alt={product.nombre}
                       fill
+                      unoptimized={true}
                       sizes="60px"
                       className="object-cover"
                     />
@@ -232,21 +252,21 @@ export const InstantSearchModal: React.FC<InstantSearchModalProps> = ({
                       <span className="text-[11px] font-bold text-slate-500 uppercase">
                         {product.categoria}
                       </span>
-                      <span className="text-[10px] text-slate-400">· {product.sku}</span>
+                      <span className="text-[10px] text-slate-400">· {matchedVariant?.sku || product.sku}</span>
                       <Badge status={product.status} className="scale-90 origin-left" />
                     </div>
                     <h4 className="text-sm font-semibold text-slate-900 line-clamp-2 group-hover:text-brand transition-colors">
                       {product.nombre}
                     </h4>
                     <p className="text-xs text-slate-500 truncate">
-                      Presentación: {product.presentacion}
+                      Presentación: {matchedVariant?.color ? `${matchedVariant.color} · ${matchedVariant.presentacion}` : product.presentacion}
                     </p>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    {product.isAvailable && product.precioMayorUsd ? (
+                    {product.isAvailable && displayPrice > 0 ? (
                       <>
                         <div className="text-sm font-bold text-slate-900">
-                          {formatUsd(product.precioMayorUsd)}
+                          {formatUsd(displayPrice)}
                         </div>
                         <div className="text-[11px] text-slate-500">
                           {formatVes(vesAmount)}

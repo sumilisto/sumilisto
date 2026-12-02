@@ -330,8 +330,16 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const handleSelectVariant = (variant: ProductVariant) => {
     setSelectedSku(variant.sku);
     const vMinMayor = variant.minMayor || product.minMayor || 50;
-    setSelectedQuantity(vMinMayor);
-    setSelectedTier("mayor");
+    const vMinGranMayor = variant.minGranMayor || product.minGranMayor || 0;
+    const vPriceGranMayor = variant.precioGranMayorUsd ?? 0;
+    const existingQty = getItemQuantity(variant.sku);
+    const nextQty = existingQty > 0 ? existingQty : vMinMayor;
+    setSelectedQuantity(nextQty);
+    setSelectedTier(
+      vPriceGranMayor > 0 && vMinGranMayor > 0 && nextQty >= vMinGranMayor
+        ? "gran_mayor"
+        : "mayor"
+    );
     setStockAlertMessage(null);
 
     // Si la variante tiene una foto asignada, saltar a ella en el carrusel
@@ -358,18 +366,48 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       if (matchingVariant && matchingVariant.sku !== selectedSku) {
         setSelectedSku(matchingVariant.sku);
         const vMinMayor = matchingVariant.minMayor || product.minMayor || 50;
-        setSelectedQuantity(vMinMayor);
-        setSelectedTier("mayor");
+        const vMinGranMayor = matchingVariant.minGranMayor || product.minGranMayor || 0;
+        const vPriceGranMayor = matchingVariant.precioGranMayorUsd ?? 0;
+        const existingQty = getItemQuantity(matchingVariant.sku);
+        const nextQty = existingQty > 0 ? existingQty : vMinMayor;
+        setSelectedQuantity(nextQty);
+        setSelectedTier(
+          vPriceGranMayor > 0 && vMinGranMayor > 0 && nextQty >= vMinGranMayor
+            ? "gran_mayor"
+            : "mayor"
+        );
         setStockAlertMessage(null);
       }
     }
   };
 
-  // Selección de Tarifa: "mayor" | "gran_mayor"
-  const [selectedTier, setSelectedTier] = useState<"mayor" | "gran_mayor">("mayor");
+  const existingCartQty = getItemQuantity(activeVariant.sku);
 
-  // Cantidad de unidades seleccionadas (progresión escalonada: 20 -> 40 -> 50 -> 70...)
-  const [selectedQuantity, setSelectedQuantity] = useState<number>(minMayor);
+  // Selección de Tarifa: "mayor" | "gran_mayor"
+  const [selectedTier, setSelectedTier] = useState<"mayor" | "gran_mayor">(() => {
+    const initQty = existingCartQty > 0 ? existingCartQty : minMayor;
+    return priceGranMayor > 0 && minGranMayor > 0 && initQty >= minGranMayor ? "gran_mayor" : "mayor";
+  });
+
+  // Cantidad de unidades seleccionadas (sincronizada con lo que ya está en el carrito si existe)
+  const [selectedQuantity, setSelectedQuantity] = useState<number>(() =>
+    existingCartQty > 0 ? existingCartQty : minMayor
+  );
+
+  const navigateBackSafely = () => {
+    if (typeof window === "undefined") return;
+    let isInternalReferrer = false;
+    try {
+      if (document.referrer) {
+        isInternalReferrer = new URL(document.referrer).origin === window.location.origin;
+      }
+    } catch {}
+    if (isInternalReferrer && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/#catalogo");
+    }
+  };
   const [comentarios, setComentarios] = useState<string>("");
   const [addedFeedback, setAddedFeedback] = useState<boolean>(false);
   const [stockAlertMessage, setStockAlertMessage] = useState<string | null>(null);
@@ -398,14 +436,10 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     setAddedFeedback(true);
     setStockAlertMessage(null);
 
-    // Devuelve automáticamente al usuario a la sección del catálogo donde estaba para seguir viendo productos
+    // Devuelve automáticamente al usuario a la sección del catálogo sin sacarlo del dominio
     if (typeof window !== "undefined") {
       setTimeout(() => {
-        if (window.history.length > 1) {
-          router.back();
-        } else {
-          router.push("/#categorias");
-        }
+        navigateBackSafely();
       }, 400);
     }
   };
@@ -467,13 +501,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       <div className="mb-4">
         <button
           type="button"
-          onClick={() => {
-            if (typeof window !== "undefined" && window.history.length > 1) {
-              router.back();
-            } else {
-              router.push("/#categorias");
-            }
-          }}
+          onClick={navigateBackSafely}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-brand transition-colors py-1.5 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 touch-target cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -761,7 +789,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     </>
                   ) : (
                     <>
-                      <span>Agregar $ {totalUsd.toFixed(2).replace(".", ",")}</span>
+                      <span>
+                        {existingCartQty > 0 ? "Actualizar" : "Agregar"} $ {totalUsd.toFixed(2).replace(".", ",")}
+                      </span>
                     </>
                   )}
                 </button>

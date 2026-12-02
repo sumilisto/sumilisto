@@ -90,7 +90,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       highPrice: product.precioMayorUsd || 0,
       offerCount: product.variantes?.length || 1,
       availability:
-        product.stock > 0
+        product.isAvailable
           ? "https://schema.org/InStock"
           : "https://schema.org/OutOfStock",
       seller: {

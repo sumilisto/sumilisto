@@ -6,8 +6,8 @@ import { StoreSettings, DEFAULT_SETTINGS } from "@/lib/constants/settings";
 
 interface ThemeContextType {
   theme: StoreSettings;
-  updateTheme: (newTheme: Partial<StoreSettings>) => Promise<void>;
-  resetTheme: () => Promise<void>;
+  updateTheme: (newTheme: Partial<StoreSettings>) => Promise<boolean>;
+  resetTheme: () => Promise<boolean>;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -40,15 +40,37 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode, initialSetting
     }
   }, []);
 
-  const updateTheme = async (newTheme: Partial<StoreSettings>) => {
+  const updateTheme = async (newTheme: Partial<StoreSettings>): Promise<boolean> => {
+    const previous = theme;
     const updated = { ...theme, ...newTheme };
     setTheme(updated);
-    try { await saveStoreSettings(updated); } catch {}
+    try {
+      const ok = await saveStoreSettings(updated);
+      if (!ok) {
+        setTheme(previous);
+        return false;
+      }
+      return true;
+    } catch {
+      setTheme(previous);
+      return false;
+    }
   };
 
-  const resetTheme = async () => {
+  const resetTheme = async (): Promise<boolean> => {
+    const previous = theme;
     setTheme(DEFAULT_SETTINGS);
-    try { await saveStoreSettings(DEFAULT_SETTINGS); } catch {}
+    try {
+      const ok = await saveStoreSettings(DEFAULT_SETTINGS);
+      if (!ok) {
+        setTheme(previous);
+        return false;
+      }
+      return true;
+    } catch {
+      setTheme(previous);
+      return false;
+    }
   };
 
   return (

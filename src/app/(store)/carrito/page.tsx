@@ -126,6 +126,19 @@ export default function CartPage() {
     return result;
   }, [items, products]);
 
+  // Purgar SKUs fantasma si el producto ya no existe en el catálogo activo
+  useEffect(() => {
+    if (products.length === 0 || items.length === 0) return;
+    for (const item of items) {
+      const exists = products.some(
+        (p) => p.sku === item.sku || p.variantes?.some((v) => v.sku === item.sku)
+      );
+      if (!exists) {
+        removeItem(item.sku);
+      }
+    }
+  }, [items, products, removeItem]);
+
   useEffect(() => {
     // Consulta la tasa oficial más reciente al entrar al carrito
     fetch('/api/bcv')
@@ -258,9 +271,10 @@ export default function CartPage() {
     setGpsError('');
   };
 
-  const handleSendOrder = () => {
+  const handleSendOrder = async () => {
     // Sanitización básica de cadenas para remover caracteres de control
     const cleanStr = (val: string) => val.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+    const isSafeHttpUrl = (val: string) => /^https?:\/\//i.test(val.trim());
     const cleanNombre = cleanStr(nombre);
     const cleanTelefono = cleanStr(telefono);
     const cleanZona = cleanStr(zonaEntrega);
@@ -301,9 +315,12 @@ export default function CartPage() {
     const formattedDireccion = cleanDireccion.replace(/[\r\n]+/g, ' ').replace(/[*_]/g, '').trim();
     message += `Dirección: _*${formattedDireccion}*_\n`;
 
+    const rawCustomUrl = cleanStr(customMapsUrl);
     const mapsLink = gpsLocation
       ? `https://maps.google.com/?q=${gpsLocation.lat},${gpsLocation.lng}`
-      : cleanStr(customMapsUrl) || null;
+      : isSafeHttpUrl(rawCustomUrl)
+        ? rawCustomUrl
+        : null;
 
     if (mapsLink) {
       message += `Ubicación GPS: ${mapsLink}\n`;
@@ -339,10 +356,11 @@ export default function CartPage() {
     const whatsappNumber = normalizeWhatsAppPhone(theme.whatsappNumber);
     const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
-    // Marcar como completado y registrar pedido con su código no correlativo en segundo plano
+    // Marcar como completado y esperar brevemente (máx 1.2s) para no perder la orden al abrir WhatsApp en móvil
     if (sessionId) {
-      fetch('/api/cart/complete', {
+      const completeReq = fetch('/api/cart/complete', {
         method: 'POST',
+        keepalive: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionId,
@@ -366,6 +384,21 @@ export default function CartPage() {
           tasaBcv: currentBcvRate,
         }),
       }).catch(() => { });
+
+      await Promise.race([
+        completeReq,
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ]);
+    }
+
+    // Rotar sessionId y código de pedido para evitar colisiones si el usuario envía otro pedido luego
+    if (typeof window !== 'undefined') {
+      const nextSession = 'cart_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+      try {
+        localStorage.setItem('sumilisto_cart_session_id', nextSession);
+      } catch {}
+      setSessionId(nextSession);
+      setAssignedOrderCode('');
     }
 
     // En navegadores móviles y webviews (Instagram, Facebook), window.open es bloqueado frecuentemente.
@@ -727,7 +760,9 @@ export default function CartPage() {
                       href={
                         gpsLocation
                           ? `https://maps.google.com/?q=${gpsLocation.lat},${gpsLocation.lng}`
-                          : customMapsUrl
+                          : /^https?:\/\//i.test(customMapsUrl.trim())
+                            ? customMapsUrl.trim()
+                            : "#"
                       }
                       target="_blank"
                       rel="noopener noreferrer"

@@ -12,13 +12,12 @@ import { normalizeWhatsAppPhone } from "@/lib/currency/format";
 
 export const Footer: React.FC = () => {
   const pathname = usePathname();
+  const { theme } = useTheme();
 
   // En el panel administrativo de Sumilisto NO se debe mostrar el pie de página de la tienda
   if (pathname?.startsWith("/admin")) {
     return null;
   }
-
-  const { theme } = useTheme();
   const whatsappNum = normalizeWhatsAppPhone(theme.whatsappNumber || DEFAULT_STORE_CONFIG.whatsappNumber);
   const instagramUrl = theme.instagramUrl || "https://www.instagram.com/sumilisto_/";
   const rawHandle = (theme.instagramHandle || DEFAULT_SETTINGS.instagramHandle || "Sumilisto_").replace(/^@/, "");

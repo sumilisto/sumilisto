@@ -23,7 +23,7 @@ export function HeroSection() {
     lg: "h-[400px] sm:h-[520px]",
     xl: "h-[480px] sm:h-[620px]",
   };
-  const cardHeight = heightMap[theme.heroHeight || "sm"] || heightMap.sm;
+  const cardHeight = heightMap[theme.heroHeight || "md"] || heightMap.md;
 
   // Sincronizar scroll manual / touch con los puntos indicadores
   const handleScroll = () => {
@@ -40,22 +40,25 @@ export function HeroSection() {
     if (!scrollRef.current) return;
     const container = scrollRef.current;
     const cards = container.querySelectorAll<HTMLElement>("[data-hero-slide]");
-    if (cards[index]) {
-      cards[index].scrollIntoView({
+    const targetCard = cards[index];
+    if (targetCard) {
+      // Desplazar únicamente el contenedor horizontal sin provocar saltos de scroll vertical en la página
+      const targetLeft =
+        targetCard.offsetLeft - (container.clientWidth - targetCard.offsetWidth) / 2;
+      container.scrollTo({
+        left: Math.max(0, targetLeft),
         behavior: "smooth",
-        block: "nearest",
-        inline: "center",
       });
       setActiveSlide(index);
     }
   };
 
-  // Auto-play suave cada 5 segundos si el usuario no está interactuando
+  // Auto-play suave cada 5 segundos si la pestaña está visible y el usuario no está interactuando
   useEffect(() => {
     if (!hasSlides || slides.length <= 1) return;
 
     const interval = setInterval(() => {
-      if (!isInteracting.current) {
+      if (!isInteracting.current && (typeof document === "undefined" || !document.hidden)) {
         setActiveSlide((prev) => {
           const next = (prev + 1) % slides.length;
           scrollToSlide(next);
