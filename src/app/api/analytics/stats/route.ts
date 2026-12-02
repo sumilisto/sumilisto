@@ -63,8 +63,7 @@ export async function GET(req: NextRequest) {
     const { data: rows, error } = await query.limit(2000);
 
     if (error) {
-      console.error("Error consultando analítica:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return createSafeErrorResponse(error, "No se pudieron consultar las estadísticas.", 500, true);
     }
 
     const allRawVisitas = rows || [];

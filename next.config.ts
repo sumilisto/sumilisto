@@ -1,13 +1,15 @@
 import type { NextConfig } from "next";
 
+const isProd = process.env.NODE_ENV === "production";
+
 const cspHeader = `
   default-src 'self';
-  script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.supabase.co https://*.vercel.app;
+  script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://*.supabase.co;
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
   img-src 'self' blob: data: https://*.supabase.co https://images.unsplash.com https://placehold.co https://*.tile.openstreetmap.org https://tile.openstreetmap.org;
   font-src 'self' data: https://fonts.gstatic.com;
   media-src 'self' blob: data: https://*.supabase.co;
-  connect-src 'self' https://*.supabase.co https://www.bcv.org.ve https://*.vercel.app https://vitals.vercel-insights.com;
+  connect-src 'self' https://*.supabase.co https://www.bcv.org.ve https://vitals.vercel-insights.com;
   frame-ancestors 'none';
   base-uri 'self';
   form-action 'self';

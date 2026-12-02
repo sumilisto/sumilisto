@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createVariant } from "@/lib/supabase/queries";
 import { isAdminAuthenticated } from "@/lib/actions/auth";
 import { revalidateTag } from "next/cache";
+import { createSafeErrorResponse } from "@/lib/security/errors";
 
 // POST /api/variants — Crear una nueva variante de producto
 export async function POST(request: NextRequest) {
@@ -38,6 +39,6 @@ export async function POST(request: NextRequest) {
     revalidateTag("products");
     return NextResponse.json(newVariant, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return createSafeErrorResponse(error, "No se pudo crear la variante.", 500);
   }
 }

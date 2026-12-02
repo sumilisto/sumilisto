@@ -10,6 +10,7 @@ import {
 } from "@/lib/supabase/queries";
 import { isAdminAuthenticated } from "@/lib/actions/auth";
 import { revalidateTag } from "next/cache";
+import { createSafeErrorResponse } from "@/lib/security/errors";
 
 // Restricciones de seguridad estrictas para subida de archivos
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -27,6 +28,40 @@ const ALLOWED_VIDEO_TYPES = new Set([
 
 const MAX_IMAGE_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB máximo por imagen
 const MAX_VIDEO_SIZE_BYTES = 30 * 1024 * 1024; // 30 MB máximo por video
+
+async function hasValidImageMagicBytes(file: File): Promise<boolean> {
+  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (header.length < 4) return false;
+  // JPEG: FF D8 FF
+  if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return true;
+  // PNG: 89 50 4E 47
+  if (header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47) return true;
+  // WEBP: RIFF....WEBP
+  if (
+    header.length >= 12 &&
+    header[0] === 0x52 && header[1] === 0x49 && header[2] === 0x46 && header[3] === 0x46 &&
+    header[8] === 0x57 && header[9] === 0x45 && header[10] === 0x42 && header[11] === 0x50
+  ) return true;
+  // AVIF: ....ftypavif / ftypavis
+  if (
+    header.length >= 12 &&
+    header[4] === 0x66 && header[5] === 0x74 && header[6] === 0x79 && header[7] === 0x70
+  ) {
+    const brand = String.fromCharCode(header[8], header[9], header[10], header[11]);
+    if (brand === "avif" || brand === "avis" || brand === "mif1") return true;
+  }
+  return false;
+}
+
+async function hasValidVideoMagicBytes(file: File): Promise<boolean> {
+  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (header.length < 8) return false;
+  // MP4 / QuickTime MOV: ....ftyp
+  if (header[4] === 0x66 && header[5] === 0x74 && header[6] === 0x79 && header[7] === 0x70) return true;
+  // WebM (EBML): 1A 45 DF A3
+  if (header[0] === 0x1a && header[1] === 0x45 && header[2] === 0xdf && header[3] === 0xa3) return true;
+  return false;
+}
 
 // POST /api/upload — Subir foto o video de producto
 export async function POST(request: NextRequest) {
@@ -88,9 +123,9 @@ export async function POST(request: NextRequest) {
 
     // Validación de seguridad para VIDEO
     if (mediaType === "video") {
-      if (!ALLOWED_VIDEO_TYPES.has(file.type)) {
+      if (!ALLOWED_VIDEO_TYPES.has(file.type) || !(await hasValidVideoMagicBytes(file))) {
         return NextResponse.json(
-          { error: "Tipo de video no permitido. Solo se aceptan formatos MP4 o WebM." },
+          { error: "Tipo o firma de video no permitido. Solo se aceptan formatos MP4, MOV o WebM válidos." },
           { status: 400 }
         );
       }
@@ -107,9 +142,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Validación de seguridad para FOTO
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    if (!ALLOWED_IMAGE_TYPES.has(file.type) || !(await hasValidImageMagicBytes(file))) {
       return NextResponse.json(
-        { error: "Tipo de imagen no permitido. Solo se aceptan archivos WebP, JPG, PNG o AVIF." },
+        { error: "Tipo o firma de imagen no permitido. Solo se aceptan archivos WebP, JPG, PNG o AVIF válidos." },
         { status: 400 }
       );
     }
@@ -136,7 +171,7 @@ export async function POST(request: NextRequest) {
     revalidateTag("products");
     return NextResponse.json(foto, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return createSafeErrorResponse(error, "No se pudo subir el archivo multimedia.", 500);
   }
 }
 
@@ -162,9 +197,9 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Eliminar FOTO
-    if (!foto_id || !storage_url) {
+    if (!foto_id) {
       return NextResponse.json(
-        { error: "Se requiere foto_id y storage_url" },
+        { error: "Se requiere foto_id" },
         { status: 400 }
       );
     }
@@ -173,6 +208,6 @@ export async function DELETE(request: NextRequest) {
     revalidateTag("products");
     return NextResponse.json({ ok: true });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return createSafeErrorResponse(error, "No se pudo eliminar el archivo multimedia.", 500);
   }
 }

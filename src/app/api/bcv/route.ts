@@ -6,6 +6,7 @@ import {
 } from "@/lib/currency/bcv";
 import { isAdminAuthenticated } from "@/lib/actions/auth";
 import { revalidateTag } from "next/cache";
+import { createSafeErrorResponse } from "@/lib/security/errors";
 
 // GET /api/bcv — Consulta la tasa oficial directamente de bcv.org.ve
 export async function GET(request: NextRequest) {
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
       source: details.isOfficialOnline ? "https://www.bcv.org.ve/" : "database_last_update",
     });
   } catch (error: any) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return createSafeErrorResponse(error, "No se pudo consultar la tasa BCV.", 500, true);
   }
 }
 
@@ -78,6 +79,6 @@ export async function POST(request: NextRequest) {
     revalidateTag("bcv");
     return NextResponse.json({ ok: true, rate, message: "Tasa BCV guardada correctamente" });
   } catch (error: any) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return createSafeErrorResponse(error, "No se pudo actualizar la tasa BCV.", 500, true);
   }
 }

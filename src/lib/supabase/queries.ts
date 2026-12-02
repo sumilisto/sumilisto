@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { Product, ProductVariant, ProductPhoto } from "@/types/product";
 import { Order, OrderStatus } from "@/types/order";
 import { Expense, UsdtTransaction, UsdtRates, DEFAULT_USDT_RATES } from "@/types/accounting";
+import { pickPublicStoreSettings } from "@/lib/constants/settings";
 
 // ─────────────────────────────────────────────────────────
 // OBTENER TODOS LOS PRODUCTOS (con variantes y fotos)
@@ -70,24 +71,19 @@ export async function getSettings(): Promise<Record<string, any>> {
     .single();
 
   if (error || !data) return {};
-  const settingsData = { ...(data.data || {}) };
-  // SEGURIDAD: Nunca exponer carritos abandonados ni pedidos ni datos personales ni finanzas internas en configuraciones públicas
-  delete settingsData.carritos_abandonados;
-  delete settingsData.pedidos;
-  delete settingsData.accounting_settings;
-  delete settingsData.gastos;
-  delete settingsData.operaciones_usdt;
-  delete settingsData.tasas_usdt;
-  return { ...settingsData, tasaBcv: Number(data.tasa_bcv) || 880.12 };
+  // SEGURIDAD (Allowlist): devolver únicamente claves públicas de diseño/tienda, jamás datos internos ni grilla
+  const publicSettings = pickPublicStoreSettings(data.data);
+  return { ...publicSettings, tasaBcv: Number(data.tasa_bcv) || 880.12 };
 }
 
 // ─────────────────────────────────────────────────────────
 // GUARDAR CONFIGURACIÓN / TEMA
 // ─────────────────────────────────────────────────────────
 export async function updateSettings(settings: Record<string, any>): Promise<boolean> {
-  const { tasaBcv, carritos_abandonados, pedidos, ...themeData } = settings;
+  const { tasaBcv } = settings || {};
+  const allowedThemeUpdates = pickPublicStoreSettings(settings);
 
-  // Preservar carritos y pedidos existentes en la base de datos para no sobreescribirlos
+  // Preservar TODAS las claves internas existentes (pedidos, carritos, gastos, grilla_contenido, bcv_meta, etc.)
   const { data: currentConfig } = await supabaseAdmin
     .from("configuracion")
     .select("data")
@@ -95,29 +91,14 @@ export async function updateSettings(settings: Record<string, any>): Promise<boo
     .single();
 
   const existingData = currentConfig?.data || {};
-  const mergedData = { ...existingData, ...themeData };
-  if (existingData.carritos_abandonados) {
-    mergedData.carritos_abandonados = existingData.carritos_abandonados;
-  }
-  if (existingData.pedidos) {
-    mergedData.pedidos = existingData.pedidos;
-  }
-  if (existingData.accounting_settings) {
-    mergedData.accounting_settings = existingData.accounting_settings;
-  }
-  if (existingData.gastos) {
-    mergedData.gastos = existingData.gastos;
-  }
-  if (existingData.operaciones_usdt) {
-    mergedData.operaciones_usdt = existingData.operaciones_usdt;
-  }
-  if (existingData.tasas_usdt) {
-    mergedData.tasas_usdt = existingData.tasas_usdt;
-  }
+  const mergedData = { ...existingData, ...allowedThemeUpdates };
 
   const updatePayload: Record<string, any> = { data: mergedData };
   if (tasaBcv !== undefined) {
-    updatePayload.tasa_bcv = Number(tasaBcv);
+    const parsedRate = Number(tasaBcv);
+    if (Number.isFinite(parsedRate) && parsedRate > 0) {
+      updatePayload.tasa_bcv = parsedRate;
+    }
   }
 
   const { error } = await supabaseAdmin
@@ -388,13 +369,28 @@ export async function reorderProductPhotos(photoIds: string[]) {
   return true;
 }
 
-export async function deleteProductPhoto(fotoId: string, storageUrl: string) {
-  // 1. Extraer path del storage desde la URL
+function extractSafeStoragePath(storageUrl: string): string | null {
   const bucketBase = `/storage/v1/object/public/productos/`;
   const pathIndex = storageUrl.indexOf(bucketBase);
-  if (pathIndex >= 0) {
-    const filePath = storageUrl.slice(pathIndex + bucketBase.length);
-    await supabaseAdmin.storage.from("productos").remove([filePath]);
+  if (pathIndex < 0) return null;
+  const rawPath = storageUrl.slice(pathIndex + bucketBase.length).split("?")[0];
+  if (!rawPath || rawPath.includes("..") || rawPath.startsWith("/")) return null;
+  return rawPath;
+}
+
+export async function deleteProductPhoto(fotoId: string, _storageUrl?: string) {
+  // 1. Obtener URL real desde la base de datos (no confiar en storage_url enviado por cliente)
+  const { data: fotoRow } = await supabaseAdmin
+    .from("producto_fotos")
+    .select("url")
+    .eq("id", fotoId)
+    .single();
+
+  if (fotoRow?.url) {
+    const filePath = extractSafeStoragePath(fotoRow.url);
+    if (filePath) {
+      await supabaseAdmin.storage.from("productos").remove([filePath]);
+    }
   }
 
   // 2. Eliminar registro de la tabla
@@ -411,12 +407,15 @@ export async function deleteProductPhoto(fotoId: string, storageUrl: string) {
 // VIDEO: SUBIR Y ELIMINAR (1 por producto)
 // ─────────────────────────────────────────────────────────
 
+const ALLOWED_VIDEO_EXTS = new Set(["mp4", "webm", "mov"]);
+
 export async function uploadProductVideo(
   productoId: string,
   file: File | Buffer,
   fileName: string
 ) {
-  const cleanExt = fileName.split(".").pop() || "mp4";
+  const rawExt = (fileName.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const cleanExt = ALLOWED_VIDEO_EXTS.has(rawExt) ? rawExt : "mp4";
   const filePath = `${productoId}/video-${Date.now()}.${cleanExt}`;
 
   const { error: uploadError } = await supabaseAdmin.storage
@@ -444,12 +443,17 @@ export async function uploadProductVideo(
   return { url: publicUrl };
 }
 
-export async function deleteProductVideo(productoId: string, storageUrl?: string) {
-  if (storageUrl) {
-    const bucketBase = `/storage/v1/object/public/productos/`;
-    const pathIndex = storageUrl.indexOf(bucketBase);
-    if (pathIndex >= 0) {
-      const filePath = storageUrl.slice(pathIndex + bucketBase.length);
+export async function deleteProductVideo(productoId: string, _storageUrl?: string) {
+  // Obtener video_url real desde la base de datos (no confiar en storage_url del cliente)
+  const { data: prodRow } = await supabaseAdmin
+    .from("productos")
+    .select("video_url")
+    .eq("id", productoId)
+    .single();
+
+  if (prodRow?.video_url) {
+    const filePath = extractSafeStoragePath(prodRow.video_url);
+    if (filePath) {
       await supabaseAdmin.storage.from("productos").remove([filePath]);
     }
   }
@@ -613,7 +617,7 @@ export async function getOrders(): Promise<Order[]> {
           },
         })
         .eq("id", 1)
-        .then(() => {});
+        .then(() => { });
     }
 
     return activePedidos;
@@ -816,10 +820,10 @@ export async function getAccountingData(): Promise<AccountingData> {
       operacionesUsdt: Array.isArray(currentData.operaciones_usdt) ? currentData.operaciones_usdt : [],
       tasasUsdt: resolvedRates || (currentData.tasas_usdt && typeof currentData.tasas_usdt === "object"
         ? {
-            tasaCompraUsdt: Number(currentData.tasas_usdt.tasaCompraUsdt) || DEFAULT_USDT_RATES.tasaCompraUsdt,
-            tasaVentaUsdt: Number(currentData.tasas_usdt.tasaVentaUsdt) || DEFAULT_USDT_RATES.tasaVentaUsdt,
-            ultimaActualizacion: currentData.tasas_usdt.ultimaActualizacion,
-          }
+          tasaCompraUsdt: Number(currentData.tasas_usdt.tasaCompraUsdt) || DEFAULT_USDT_RATES.tasaCompraUsdt,
+          tasaVentaUsdt: Number(currentData.tasas_usdt.tasaVentaUsdt) || DEFAULT_USDT_RATES.tasaVentaUsdt,
+          ultimaActualizacion: currentData.tasas_usdt.ultimaActualizacion,
+        }
         : DEFAULT_USDT_RATES),
     };
   } catch (err) {

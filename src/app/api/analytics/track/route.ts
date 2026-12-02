@@ -48,9 +48,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ skipped: true, reason: "bot_detected" });
     }
 
-    // Obtener IP del visitante
-    const forwarded = req.headers.get("x-forwarded-for");
-    const ip = forwarded ? forwarded.split(",")[0].trim() : req.headers.get("x-real-ip") || "127.0.0.1";
+    // Obtener IP real del visitante desde cabeceras confiables
+    const ip = clientIp;
 
     // Geolocalización desde cabeceras de Vercel / Cloudflare
     const rawCountry = req.headers.get("x-vercel-ip-country") || req.headers.get("cf-ipcountry") || "VE";

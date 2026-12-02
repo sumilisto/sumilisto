@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createSafeErrorResponse } from "@/lib/security/errors";
+import { isValidBearerSecret } from "@/lib/security/tokens";
 
 /**
  * Endpoint de respaldo automático invocado por tareas programadas (cron jobs)
- * Autenticación vía Header Authorization: Bearer <CRON_SECRET o ADMIN_SESSION_SECRET>
+ * Autenticación vía Header Authorization: Bearer <CRON_SECRET>
  */
 export async function GET(request: Request) {
   try {
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET || process.env.ADMIN_SESSION_SECRET;
+    const isAuthorized = isValidBearerSecret(
+      request.headers.get("authorization"),
+      process.env.CRON_SECRET
+    );
 
-    if (!cronSecret || !authHeader || authHeader !== `Bearer ${cronSecret}`) {
+    if (!isAuthorized) {
       return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 

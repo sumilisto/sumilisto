@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getOrders } from "@/lib/supabase/queries";
 import { generateUniqueOrderCode } from "@/lib/orders/orderCode";
 import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 
@@ -16,14 +17,15 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Consulta ultraliviana: solo la columna 'codigo' en vez de toda la tabla de pedidos
-    const { data } = await supabaseAdmin
-      .from("pedidos")
-      .select("codigo")
-      .limit(3000);
+    // Combinar códigos de pedidos almacenados en configuracion.data.pedidos y tabla pedidos (si existe)
+    const [existingOrders, tableRes] = await Promise.all([
+      getOrders().catch(() => []),
+      supabaseAdmin.from("pedidos").select("codigo").limit(3000),
+    ]);
 
-    const existingCodes = (data || []).map((o: any) => o.codigo).filter(Boolean);
-    const code = generateUniqueOrderCode(existingCodes);
+    const tableCodes = (tableRes.data || []).map((o: any) => o.codigo).filter(Boolean);
+    const jsonCodes = existingOrders.map((o) => o.codigo).filter(Boolean);
+    const code = generateUniqueOrderCode([...jsonCodes, ...tableCodes]);
 
     return NextResponse.json({ ok: true, code });
   } catch (error: any) {

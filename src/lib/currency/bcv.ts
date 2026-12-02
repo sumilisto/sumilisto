@@ -39,7 +39,16 @@ export function fetchBcvOfficialDirect(): Promise<{
       },
       (res) => {
         let data = "";
-        res.on("data", (chunk) => (data += chunk));
+        let totalBytes = 0;
+        const MAX_BCV_BYTES = 512 * 1024;
+        res.on("data", (chunk) => {
+          totalBytes += Buffer.byteLength(chunk);
+          if (totalBytes > MAX_BCV_BYTES) {
+            req.destroy();
+            return resolve({ rate: null, fechaValor: null, error: "Respuesta de bcv.org.ve excede el tamaño seguro." });
+          }
+          data += chunk;
+        });
         res.on("end", () => {
           // 1. Extraer tasa oficial del contenedor USD
           const rateMatch = data.match(/id=["']dolar["'][\s\S]*?<strong[^>]*>([\s\S]*?)<\/strong>/i);
@@ -91,7 +100,27 @@ export async function getResolvedBcvDetails(): Promise<BcvStatusDetails> {
   const directResult = await fetchBcvOfficialDirect();
 
   // Caso 1: La página oficial respondió con éxito
-  if (directResult.rate && directResult.rate > 0) {
+  if (directResult.rate && directResult.rate > 1 && directResult.rate < 1_000_000) {
+    const lastKnown = await getLastStoredBcvFromSupabase();
+    const deviation =
+      lastKnown.rate > 0
+        ? Math.abs(directResult.rate - lastKnown.rate) / lastKnown.rate
+        : 0;
+
+    // Blindaje ante anomalías o posible interceptación MitM (variación > 35% en una sola lectura automática)
+    if (lastKnown.rate > 0 && deviation > 0.35) {
+      console.warn(
+        `[ALERTA SEGURIDAD BCV] Variación anómala detectada (${lastKnown.rate} -> ${directResult.rate}). Se mantiene última tasa confiable.`
+      );
+      return {
+        rate: lastKnown.rate,
+        isOfficialOnline: false,
+        fechaValor: lastKnown.fechaValor,
+        lastSyncAt: lastKnown.lastSyncAt,
+        error: "Variación anómala en respuesta BCV",
+      };
+    }
+
     const nowIso = new Date().toISOString();
     
     // Guardar en Supabase para que quede como la última actualización registrada

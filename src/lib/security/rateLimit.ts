@@ -5,6 +5,7 @@ interface RateLimitRecord {
 }
 
 const rateLimitStore = new Map<string, RateLimitRecord>();
+const MAX_RATE_LIMIT_ENTRIES = 10000;
 
 // Limpieza periódica de registros vencidos para evitar saturación de memoria
 if (typeof setInterval !== "undefined") {
@@ -35,6 +36,15 @@ export function checkRateLimit(
   const record = rateLimitStore.get(identifier);
 
   if (!record || record.resetAt <= now) {
+    // Evitar crecimiento ilimitado de memoria bajo inundación distribuida
+    if (rateLimitStore.size >= MAX_RATE_LIMIT_ENTRIES) {
+      for (const [k, v] of rateLimitStore.entries()) {
+        if (v.resetAt <= now || rateLimitStore.size >= MAX_RATE_LIMIT_ENTRIES) {
+          rateLimitStore.delete(k);
+          if (rateLimitStore.size < MAX_RATE_LIMIT_ENTRIES * 0.9) break;
+        }
+      }
+    }
     rateLimitStore.set(identifier, { count: 1, resetAt: now + windowMs });
     return { ok: true, remaining: limit - 1 };
   }
@@ -48,20 +58,29 @@ export function checkRateLimit(
 }
 
 /**
- * Extrae la IP real del cliente detrás de proxies confiables (Cloudflare, Vercel).
- * Prioriza cabeceras autenticadas por el proxy para evitar spoofing vía X-Forwarded-For.
+ * Extrae la IP real del cliente desde cabeceras establecidas por Vercel/proxies confiables.
+ * No confía en cabeceras falsificables como cf-connecting-ip cuando no hay Cloudflare delante.
  */
-export function getClientIp(req: Request): string {
-  const cfIp = req.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
+export function getClientIpFromHeaders(hdrs: Headers): string {
+  const vercelIp = hdrs.get("x-vercel-forwarded-for");
+  if (vercelIp) {
+    const first = vercelIp.split(",")[0]?.trim();
+    if (first) return first;
+  }
 
-  const realIp = req.headers.get("x-real-ip");
+  const realIp = hdrs.get("x-real-ip");
   if (realIp) return realIp.trim();
 
-  const forwarded = req.headers.get("x-forwarded-for");
+  const forwarded = hdrs.get("x-forwarded-for");
   if (forwarded) {
-    return forwarded.split(",")[0].trim();
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
   }
+
   return "127.0.0.1";
+}
+
+export function getClientIp(req: Request): string {
+  return getClientIpFromHeaders(req.headers);
 }
 

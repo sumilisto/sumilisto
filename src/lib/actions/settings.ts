@@ -1,6 +1,6 @@
 "use server";
 
-import { StoreSettings, DEFAULT_SETTINGS } from "@/lib/constants/settings";
+import { StoreSettings, DEFAULT_SETTINGS, pickPublicStoreSettings } from "@/lib/constants/settings";
 import { isAdminAuthenticated } from "@/lib/actions/auth";
 import { getSettings, updateSettings } from "@/lib/supabase/queries";
 
@@ -8,8 +8,8 @@ export async function getStoreSettings(): Promise<StoreSettings> {
   try {
     const data = await getSettings();
     if (data && Object.keys(data).length > 0) {
-      // Blindaje de seguridad: jamás serializar datos confidenciales (carritos, PII) al cliente en SSR
-      const { carritos_abandonados, ...cleanSettings } = data;
+      // Blindaje de seguridad por lista blanca: jamás serializar claves internas al cliente en SSR
+      const cleanSettings = pickPublicStoreSettings(data);
       return { ...DEFAULT_SETTINGS, ...cleanSettings };
     }
   } catch (error) {

@@ -1,9 +1,31 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getClientIpFromHeaders } from "@/lib/security/rateLimit";
 
 // Rate limiting simple en memoria en el borde para mitigar escaneos agresivos en /admin y scraping
 const adminScans = new Map<string, { count: number; resetAt: number }>();
 const apiProductScans = new Map<string, { count: number; resetAt: number }>();
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function isSameOriginMutationAllowed(request: NextRequest, host: string | null): boolean {
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+  const origin = request.headers.get("origin");
+  if (origin && host) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      const requestHost = host.toLowerCase();
+      if (originHost !== requestHost) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
 
 function isRateLimited(store: Map<string, { count: number; resetAt: number }>, ip: string, limit = 60, windowMs = 60000): boolean {
   const now = Date.now();
@@ -53,15 +75,21 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(httpsUrl, 301);
   }
 
+  // 2b. PROTECCIÓN CSRF / ORIGIN EN MUTACIONES DE API
+  if (pathname.startsWith("/api/") && MUTATING_METHODS.has(request.method)) {
+    if (!isSameOriginMutationAllowed(request, host)) {
+      return new NextResponse("Solicitud rechazada por política de origen (CSRF).", {
+        status: 403,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+  }
+
+  const clientIp = getClientIpFromHeaders(request.headers);
+
   // 3. RATE LIMITING EN API PÚBLICA DE PRODUCTOS (Mitigar extracción masiva)
   if (pathname.startsWith("/api/products")) {
-    const ip =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-real-ip") ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "127.0.0.1";
-
-    if (isRateLimited(apiProductScans, ip, 100, 60000)) {
+    if (isRateLimited(apiProductScans, clientIp, 100, 60000)) {
       return new NextResponse("Límite de solicitudes excedido.", {
         status: 429,
         headers: { "Retry-After": "60" },
@@ -71,13 +99,7 @@ export function middleware(request: NextRequest) {
 
   // 4. PANEL ADMINISTRATIVO (/admin) - Headers y limitación de tasa estrictos
   if (pathname.startsWith("/admin")) {
-    const ip =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-real-ip") ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "127.0.0.1";
-
-    if (isRateLimited(adminScans, ip, 60, 60000)) {
+    if (isRateLimited(adminScans, clientIp, 60, 60000)) {
       return new NextResponse("Demasiadas peticiones al panel administrativo. Acceso bloqueado temporalmente por seguridad.", {
         status: 429,
         headers: {

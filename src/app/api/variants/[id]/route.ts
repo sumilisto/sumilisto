@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { updateVariant, deleteVariant } from "@/lib/supabase/queries";
 import { isAdminAuthenticated } from "@/lib/actions/auth";
 import { revalidateTag } from "next/cache";
+import { createSafeErrorResponse } from "@/lib/security/errors";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -44,7 +45,7 @@ export async function PUT(
     revalidateTag("products");
     return NextResponse.json(updated);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return createSafeErrorResponse(error, "No se pudo actualizar la variante.", 500);
   }
 }
 
@@ -64,6 +65,6 @@ export async function DELETE(
     revalidateTag("products");
     return NextResponse.json({ ok: true });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return createSafeErrorResponse(error, "No se pudo eliminar la variante.", 500);
   }
 }

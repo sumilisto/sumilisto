@@ -119,3 +119,21 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     "virutas",
   ],
 };
+
+/**
+ * Lista blanca de claves públicas permitidas en StoreSettings.
+ * Previene filtrar claves internas (pedidos, gastos, carritos, grilla_contenido, bcv_meta, etc.)
+ * hacia el HTML SSR o /api/settings.
+ */
+export const PUBLIC_SETTINGS_KEYS = Object.keys(DEFAULT_SETTINGS) as ReadonlyArray<keyof StoreSettings>;
+
+export function pickPublicStoreSettings(raw: Record<string, any> | null | undefined): Partial<StoreSettings> {
+  const result: Record<string, any> = {};
+  if (!raw || typeof raw !== "object") return result;
+  for (const key of PUBLIC_SETTINGS_KEYS) {
+    if (raw[key] !== undefined) {
+      result[key] = raw[key];
+    }
+  }
+  return result as Partial<StoreSettings>;
+}

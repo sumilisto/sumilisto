@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 // Alfabeto Base32 estándar (RFC 4648)
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -66,10 +66,12 @@ export function verifyTotp(
   const cleanToken = token.trim().replace(/\s+/g, "");
   if (!/^\d{6}$/.test(cleanToken)) return false;
 
+  const cleanBuf = Buffer.from(cleanToken, "utf8");
   for (let errorWindow = -window; errorWindow <= window; errorWindow++) {
     const testTime = timestampMs + errorWindow * stepSeconds * 1000;
     const generated = generateTotp(secret, testTime, stepSeconds);
-    if (generated === cleanToken) {
+    const genBuf = Buffer.from(generated, "utf8");
+    if (genBuf.length === cleanBuf.length && timingSafeEqual(genBuf, cleanBuf)) {
       return true;
     }
   }

@@ -1,14 +1,17 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { createHmac, createHash, timingSafeEqual } from "crypto";
+import { createHmac } from "crypto";
 import { verifyTotp } from "@/lib/security/totp";
+import { getClientIpFromHeaders } from "@/lib/security/rateLimit";
+import { safeTokenEqual } from "@/lib/security/tokens";
 
 const COOKIE_NAME = "sumilisto_admin_session";
 const SESSION_HOURS = 72; // 3 días de vigencia de sesión para evitar cierres inesperados durante la gestión comercial
 
-// Rate limiting en memoria por IP y Usuario para mitigación de ataques de fuerza bruta
+// Rate limiting en memoria por IP y par IP+Usuario para mitigación de fuerza bruta sin DoS global al dueño
 const loginAttempts = new Map<string, { count: number; lockedUntil: number }>();
+const usedTotpWindows = new Map<string, number>();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutos de bloqueo tras 5 intentos fallidos
 
@@ -24,13 +27,6 @@ function getSecret(): string {
 
 function sign(payload: string, secret: string): string {
   return createHmac("sha256", secret).update(payload).digest("hex");
-}
-
-// Comparación segura (evita ataques de temporización / timing attacks)
-function safeEqual(a: string, b: string): boolean {
-  const ha = createHash("sha256").update(a).digest();
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
 }
 
 /**
@@ -53,18 +49,15 @@ export async function loginAdmin(
     return { ok: false, error: "Credenciales inválidas." };
   }
 
-  // 2. Identificación del cliente para rate-limit (IP + Username)
+  // 2. Identificación del cliente para rate-limit (IP confiable + par IP:Username para evitar DoS global de cuenta)
   let clientIp = "127.0.0.1";
   try {
     const hdrs = await headers();
-    clientIp =
-      hdrs.get("cf-connecting-ip") ||
-      hdrs.get("x-real-ip") ||
-      hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "127.0.0.1";
+    clientIp = getClientIpFromHeaders(hdrs);
   } catch {}
 
-  const userKey = `user:${String(username).trim().toLowerCase()}`;
+  const normalizedUser = String(username).trim().toLowerCase();
+  const userKey = `ip_user:${clientIp}:${normalizedUser}`;
   const ipKey = `ip:${clientIp}`;
   const now = Date.now();
 
@@ -109,8 +102,8 @@ export async function loginAdmin(
     };
   }
 
-  const userOk = safeEqual(String(username).trim().toLowerCase(), envUser.trim().toLowerCase());
-  const passOk = safeEqual(String(password), envPass);
+  const userOk = safeTokenEqual(String(username).trim().toLowerCase(), envUser.trim().toLowerCase());
+  const passOk = safeTokenEqual(String(password), envPass);
 
   // 4. Verificación de Doble Factor (2FA / TOTP)
   const requires2FA = await isTwoFactorConfigured();
@@ -118,13 +111,19 @@ export async function loginAdmin(
 
   if (requires2FA) {
     const twoFactorSecret = process.env.ADMIN_2FA_SECRET!.trim();
-    if (!twoFactorCode || !twoFactorCode.trim()) {
+    const cleanTotp = (twoFactorCode || "").trim().replace(/\s+/g, "");
+    if (!cleanTotp) {
       return {
         ok: false,
         error: "Se requiere el código de doble factor (2FA) de 6 dígitos generado por tu app de autenticación.",
       };
     }
-    twoFactorOk = verifyTotp(twoFactorCode, twoFactorSecret);
+    const lastUsedAt = usedTotpWindows.get(cleanTotp);
+    if (lastUsedAt && now - lastUsedAt < 90 * 1000) {
+      twoFactorOk = false;
+    } else {
+      twoFactorOk = verifyTotp(cleanTotp, twoFactorSecret);
+    }
   }
 
   if (!(userOk && passOk && twoFactorOk)) {
@@ -161,9 +160,16 @@ export async function loginAdmin(
     };
   }
 
-  // Éxito: restablecer intentos fallidos
+  // Éxito: restablecer intentos fallidos y registrar TOTP consumido (anti-replay 90s)
   loginAttempts.delete(userKey);
   loginAttempts.delete(ipKey);
+  if (requires2FA && twoFactorCode) {
+    const cleanTotp = twoFactorCode.trim().replace(/\s+/g, "");
+    for (const [k, ts] of usedTotpWindows.entries()) {
+      if (now - ts >= 90 * 1000) usedTotpWindows.delete(k);
+    }
+    usedTotpWindows.set(cleanTotp, now);
+  }
 
   const expires = Date.now() + SESSION_HOURS * 60 * 60 * 1000;
   const payload = String(expires);
@@ -198,7 +204,7 @@ export async function isAdminAuthenticated(): Promise<boolean> {
     const [payload, signature] = token.split(".");
     if (!payload || !signature) return false;
 
-    if (!safeEqual(sign(payload, secret), signature)) return false;
+    if (!safeTokenEqual(sign(payload, secret), signature)) return false;
 
     const expires = Number(payload);
     return Number.isFinite(expires) && expires > Date.now();

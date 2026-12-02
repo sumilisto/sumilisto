@@ -2,19 +2,16 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/actions/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createSafeErrorResponse } from "@/lib/security/errors";
+import { isValidBearerSecret } from "@/lib/security/tokens";
 
 export async function GET(request: Request) {
   try {
-    // 1. Verificación de sesión de administrador
+    // 1. Verificación de sesión de administrador o token dedicado de respaldo
     const isAuth = await isAdminAuthenticated();
-    const authHeader = request.headers.get("authorization");
-    const secret = process.env.ADMIN_SESSION_SECRET;
-
-    const isBearerValid =
-      secret &&
-      authHeader &&
-      authHeader.startsWith("Bearer ") &&
-      authHeader.slice(7) === secret;
+    const isBearerValid = isValidBearerSecret(
+      request.headers.get("authorization"),
+      process.env.CRON_SECRET
+    );
 
     if (!isAuth && !isBearerValid) {
       return NextResponse.json({ error: "No autorizado para descargar copias de seguridad." }, { status: 401 });
