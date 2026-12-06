@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       notas,
       items,
       conIva,
+      costoDeliveryUsd,
       gastoFleteRetiroUsd,
       gastoEmbalajeUsd,
       tasaBcv,
@@ -103,7 +104,8 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    totalUsd = Math.round(totalUsd * 100) / 100;
+    const deliveryUsd = Math.max(0, Math.round((Number(costoDeliveryUsd) || 0) * 100) / 100);
+    totalUsd = Math.round((totalUsd + deliveryUsd) * 100) / 100;
     costoMercanciaTotal = Math.round(costoMercanciaTotal * 100) / 100;
 
     const fleteRetiro = gastoFleteRetiroUsd !== undefined ? Number(gastoFleteRetiroUsd) : 5.0;
@@ -141,6 +143,7 @@ export async function POST(req: NextRequest) {
       totalVes,
       tasaBcv: parsedTasa,
       costoMercanciaUsd: costoMercanciaTotal,
+      costoDeliveryUsd: deliveryUsd,
       gastoFleteRetiroUsd: fleteRetiro,
       gastoEmbalajeUsd: embalaje,
       conIva: fiscal.conIva,
@@ -156,60 +159,60 @@ export async function POST(req: NextRequest) {
     };
 
     const saved = await saveOrder(newOrder);
-  if (!saved) {
-    return NextResponse.json({ error: "No se pudo guardar el pedido" }, { status: 500 });
+    if (!saved) {
+      return NextResponse.json({ error: "No se pudo guardar el pedido" }, { status: 500 });
+    }
+
+    // Preparar el texto estructurado de WhatsApp para enviar al cliente
+    const tasaBcvStr = parsedTasa.toLocaleString("es-VE", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+    let whatsappText = `_*SUMILISTO*_\n`;
+    whatsappText += `Resumen de su pedido *${orderCode}*\n\n`;
+    whatsappText += `Cliente: _*${newOrder.clienteNombre}*_\n`;
+    whatsappText += `Teléfono: ${newOrder.clienteTelefono}\n`;
+    if (newOrder.zonaEntrega) whatsappText += `Zona: ${newOrder.zonaEntrega}\n`;
+    if (newOrder.direccion) whatsappText += `Dirección: ${newOrder.direccion}\n`;
+    whatsappText += `Método de Pago Acordado: ${newOrder.metodoPago}\n`;
+    if (newOrder.referenciaPago) whatsappText += `Referencia de Pago: *${newOrder.referenciaPago}*\n`;
+    if (newOrder.notas) whatsappText += `Observaciones: ${newOrder.notas}\n`;
+
+    whatsappText += `\nDETALLES DE ARTÍCULOS:\n`;
+    newOrder.items.forEach((it, idx) => {
+      const tarifaDesc = it.tarifa === "gran_mayor" ? "Gran Mayor" : "Mayor";
+      const pres = it.presentacion
+        ? ` (${it.presentacion})`
+        : it.color
+          ? ` (${it.color})`
+          : "";
+      whatsappText += `${idx + 1}. ${it.nombre}${pres} - _*${it.cantidad} unds (${tarifaDesc}) = ${formatUsd(it.subtotalUsd)}*_\n`;
+    });
+
+    whatsappText += `\nTotal a pagar (BCV ${tasaBcvStr}): _*${formatUsd(totalUsd)} = ${formatVes(totalVes)}*_\n\n`;
+    whatsappText += `_Gracias por preferir a *Sumilisto* para tus suministros mayoristas._\n`;
+    whatsappText += `_*¡Feliz día!*_`;
+
+    // Normalizar número telefónico del cliente para abrir su chat de WhatsApp
+    let rawPhone = newOrder.clienteTelefono.replace(/[^0-9]/g, "");
+    if (rawPhone.startsWith("0")) {
+      rawPhone = "58" + rawPhone.slice(1);
+    } else if (!rawPhone.startsWith("58") && rawPhone.length === 10) {
+      rawPhone = "58" + rawPhone;
+    }
+
+    const whatsappUrl = `https://wa.me/${rawPhone}?text=${encodeURIComponent(whatsappText)}`;
+
+    return NextResponse.json({
+      ok: true,
+      order: newOrder,
+      whatsappText,
+      whatsappUrl,
+    });
+  } catch (error: any) {
+    return createSafeErrorResponse(error, "No se pudo registrar el pedido.", 500, true);
   }
-
-  // Preparar el texto estructurado de WhatsApp para enviar al cliente
-  const tasaBcvStr = parsedTasa.toLocaleString("es-VE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-
-  let whatsappText = `_*SUMILISTO*_\n`;
-  whatsappText += `Resumen de su pedido *${orderCode}*\n\n`;
-  whatsappText += `Cliente: _*${newOrder.clienteNombre}*_\n`;
-  whatsappText += `Teléfono: ${newOrder.clienteTelefono}\n`;
-  if (newOrder.zonaEntrega) whatsappText += `Zona: ${newOrder.zonaEntrega}\n`;
-  if (newOrder.direccion) whatsappText += `Dirección: ${newOrder.direccion}\n`;
-  whatsappText += `Método de Pago Acordado: ${newOrder.metodoPago}\n`;
-  if (newOrder.referenciaPago) whatsappText += `Referencia de Pago: *${newOrder.referenciaPago}*\n`;
-  if (newOrder.notas) whatsappText += `Observaciones: ${newOrder.notas}\n`;
-
-  whatsappText += `\nDETALLES DE ARTÍCULOS:\n`;
-  newOrder.items.forEach((it, idx) => {
-    const tarifaDesc = it.tarifa === "gran_mayor" ? "Gran Mayor" : "Mayor";
-    const pres = it.presentacion
-      ? ` (${it.presentacion})`
-      : it.color
-        ? ` (${it.color})`
-        : "";
-    whatsappText += `${idx + 1}. ${it.nombre}${pres} - _*${it.cantidad} unds (${tarifaDesc}) = ${formatUsd(it.subtotalUsd)}*_\n`;
-  });
-
-  whatsappText += `\nTotal a pagar (BCV ${tasaBcvStr}): _*${formatUsd(totalUsd)} = ${formatVes(totalVes)}*_\n\n`;
-  whatsappText += `_Gracias por preferir a *Sumilisto* para tus suministros mayoristas._\n`;
-  whatsappText += `_*¡Feliz día!*_`;
-
-  // Normalizar número telefónico del cliente para abrir su chat de WhatsApp
-  let rawPhone = newOrder.clienteTelefono.replace(/[^0-9]/g, "");
-  if (rawPhone.startsWith("0")) {
-    rawPhone = "58" + rawPhone.slice(1);
-  } else if (!rawPhone.startsWith("58") && rawPhone.length === 10) {
-    rawPhone = "58" + rawPhone;
-  }
-
-  const whatsappUrl = `https://wa.me/${rawPhone}?text=${encodeURIComponent(whatsappText)}`;
-
-  return NextResponse.json({
-    ok: true,
-    order: newOrder,
-    whatsappText,
-    whatsappUrl,
-  });
-} catch (error: any) {
-  return createSafeErrorResponse(error, "No se pudo registrar el pedido.", 500, true);
-}
 }
 
 // PUT /api/orders — Editar / actualizar un pedido completo
@@ -234,6 +237,7 @@ export async function PUT(req: NextRequest) {
       notas,
       items,
       conIva,
+      costoDeliveryUsd,
       gastoFleteRetiroUsd,
       gastoEmbalajeUsd,
       tasaBcv,
@@ -305,7 +309,8 @@ export async function PUT(req: NextRequest) {
       };
     });
 
-    totalUsd = Math.round(totalUsd * 100) / 100;
+    const deliveryUsd = Math.max(0, Math.round((Number(costoDeliveryUsd) || 0) * 100) / 100);
+    totalUsd = Math.round((totalUsd + deliveryUsd) * 100) / 100;
     costoMercanciaTotal = Math.round(costoMercanciaTotal * 100) / 100;
 
     const fleteRetiro = gastoFleteRetiroUsd !== undefined ? Number(gastoFleteRetiroUsd) : 5.0;
@@ -336,6 +341,7 @@ export async function PUT(req: NextRequest) {
       totalVes,
       tasaBcv: parsedTasa,
       costoMercanciaUsd: costoMercanciaTotal,
+      costoDeliveryUsd: deliveryUsd,
       gastoFleteRetiroUsd: fleteRetiro,
       gastoEmbalajeUsd: embalaje,
       conIva: fiscal.conIva,

@@ -62,7 +62,10 @@ export function EditOrderModal({
   const [tasaBcv, setTasaBcv] = useState<number>(order.tasaBcv || bcvRate || 880.12);
   const [notas, setNotas] = useState(order.notas || "");
 
-  // Gastos fijos
+  // Gastos fijos y delivery
+  const [costoDeliveryUsd, setCostoDeliveryUsd] = useState<number>(
+    order.costoDeliveryUsd !== undefined ? order.costoDeliveryUsd : 0
+  );
   const [gastoFleteRetiroUsd, setGastoFleteRetiroUsd] = useState(
     order.gastoFleteRetiroUsd !== undefined ? order.gastoFleteRetiroUsd : 5.0
   );
@@ -296,7 +299,8 @@ export function EditOrderModal({
       costoMercanciaTotal += it.costoTotalUsd || 0;
     });
 
-    totalUsd = Math.round(totalUsd * 100) / 100;
+    const deliveryUsd = Math.max(0, Math.round((Number(costoDeliveryUsd) || 0) * 100) / 100);
+    totalUsd = Math.round((totalUsd + deliveryUsd) * 100) / 100;
     costoMercanciaTotal = Math.round(costoMercanciaTotal * 100) / 100;
 
     const parsedTasa = Number(tasaBcv) || 880.12;
@@ -316,6 +320,7 @@ export function EditOrderModal({
     return {
       totalUsd,
       totalVes,
+      deliveryUsd,
       costoMercanciaTotal,
       conIva,
       baseImponibleVenta: fiscal.baseImponibleVenta,
@@ -327,7 +332,7 @@ export function EditOrderModal({
       gananciaNeta: fiscal.gananciaNetaUsd,
       reparto: fiscal.reparto,
     };
-  }, [items, tasaBcv, gastoFleteRetiroUsd, gastoEmbalajeUsd, conIva]);
+  }, [items, tasaBcv, costoDeliveryUsd, gastoFleteRetiroUsd, gastoEmbalajeUsd, conIva]);
 
   // Guardar Cambios
   const handleSaveOrder = async (e: React.FormEvent) => {
@@ -361,6 +366,7 @@ export function EditOrderModal({
           estado,
           conIva,
           tasaBcv,
+          costoDeliveryUsd,
           gastoFleteRetiroUsd,
           gastoEmbalajeUsd,
           items,
@@ -572,7 +578,7 @@ export function EditOrderModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-3 pt-3 border-t border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-3 pt-3 border-t border-slate-200">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Tasa BCV (Bs. / USD)
@@ -582,6 +588,21 @@ export function EditOrderModal({
                   step="0.01"
                   value={tasaBcv}
                   onChange={(e) => setTasaBcv(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Delivery ($) <span className="text-[10px] font-normal text-slate-400">(si aplica)</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={costoDeliveryUsd}
+                  onChange={(e) => setCostoDeliveryUsd(Math.max(0, parseFloat(e.target.value) || 0))}
+                  placeholder="0.00"
                   className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold"
                 />
               </div>
@@ -1024,6 +1045,11 @@ export function EditOrderModal({
                 <p className="text-3xl font-black text-white">
                   {formatUsd(calculatedTotals.totalUsd)}
                 </p>
+                {calculatedTotals.deliveryUsd > 0 && (
+                  <p className="text-[11px] font-semibold text-emerald-300 mt-0.5">
+                    Incluye Delivery: {formatUsd(calculatedTotals.deliveryUsd)}
+                  </p>
+                )}
               </div>
 
               <div className="sm:text-right">

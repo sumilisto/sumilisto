@@ -33,6 +33,7 @@ export interface Order {
   tasaBcv: number;
   // Costos operativos y variables:
   costoMercanciaUsd: number;
+  costoDeliveryUsd?: number; // Costo de delivery cobrado al cliente (si aplica)
   gastoFleteRetiroUsd: number; // $5.00 o prorrateado si se agruparon pedidos del mismo día
   gastoEmbalajeUsd: number; // $0.50 por pedido
   gananciaBrutaUsd: number; // totalUsd - costoMercanciaUsd
