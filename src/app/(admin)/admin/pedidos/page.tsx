@@ -710,14 +710,14 @@ export default function AdminPedidosPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50/90 text-slate-600 uppercase font-black text-[10px] tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="py-3.5 px-4">Código / Origen</th>
-                    <th className="py-3.5 px-4">Cliente / Contacto</th>
-                    <th className="py-3.5 px-4">Fecha</th>
-                    <th className="py-3.5 px-4">Artículos</th>
-                    <th className="py-3.5 px-4">Total USD / Bs</th>
-                    <th className="py-3.5 px-4">Estado del Pedido</th>
-                    <th className="py-3.5 px-4 text-center">Hoja de Armado</th>
-                    <th className="py-3.5 px-4 text-right">Acciones</th>
+                    <th className="py-3 px-2.5">Código</th>
+                    <th className="py-3 px-2.5">Cliente</th>
+                    <th className="py-3 px-2.5">Fecha</th>
+                    <th className="py-3 px-2.5">Artículos</th>
+                    <th className="py-3 px-2.5">Total</th>
+                    <th className="py-3 px-2.5">Estado</th>
+                    <th className="py-3 px-2.5 text-center">Armado</th>
+                    <th className="py-3 px-2.5 text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -747,14 +747,14 @@ export default function AdminPedidosPage() {
                           }`}
                       >
                         {/* CÓDIGO */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <div className="flex flex-col gap-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-black text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg text-xs font-mono">
+                            <div className="flex items-center gap-1">
+                              <span className="font-black text-slate-900 bg-slate-100 px-2 py-0.5 rounded-lg text-[11px] font-mono whitespace-nowrap">
                                 {ord.codigo}
                               </span>
                               <span
-                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${ord.origen === "web"
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded whitespace-nowrap ${ord.origen === "web"
                                   ? "bg-emerald-100 text-emerald-800"
                                   : "bg-blue-100 text-blue-800"
                                   }`}
@@ -765,14 +765,14 @@ export default function AdminPedidosPage() {
                             <div>
                               {ord.conIva ? (
                                 <span
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-purple-100 text-purple-900 border border-purple-200"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-purple-100 text-purple-900 border border-purple-200 whitespace-nowrap"
                                   title={`Factura Fiscal · IVA SENIAT neto: ${formatUsd(ord.ivaMontoUsd || 0)} (Débito: ${formatUsd(ord.debitoFiscalUsd || 0)} - Crédito: ${formatUsd(ord.creditoFiscalUsd || 0)})`}
                                 >
                                   🧾 Factura ({formatUsd(ord.ivaMontoUsd || 0)})
                                 </span>
                               ) : (
                                 <span
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap"
                                   title="Nota de Entrega · 100% de margen a ganancia"
                                 >
                                   📄 Nota Entrega
@@ -783,20 +783,20 @@ export default function AdminPedidosPage() {
                         </td>
 
                         {/* CLIENTE */}
-                        <td className="py-3.5 px-4">
-                          <p className="font-bold text-slate-900">{ord.clienteNombre}</p>
-                          <div className="flex items-center gap-2 mt-0.5">
+                        <td className="py-3 px-2.5 max-w-[190px]">
+                          <p className="font-bold text-slate-900 truncate" title={ord.clienteNombre}>{ord.clienteNombre}</p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
                             <a
                               href={whatsappChatUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-slate-500 hover:text-emerald-700 flex items-center gap-1"
+                              className="text-slate-500 hover:text-emerald-700 flex items-center gap-1 shrink-0"
                             >
                               <WhatsAppIcon className="w-3 h-3 text-emerald-600" />
                               <span className="text-[11px]">{ord.clienteTelefono}</span>
                             </a>
                             {ord.zonaEntrega && (
-                              <span className="text-[10px] text-slate-400 truncate max-w-[150px]">
+                              <span className="text-[10px] text-slate-400 truncate max-w-[90px]" title={ord.zonaEntrega}>
                                 · {ord.zonaEntrega}
                               </span>
                             )}
@@ -804,7 +804,7 @@ export default function AdminPedidosPage() {
                         </td>
 
                         {/* FECHA */}
-                        <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap text-[11px]">
+                        <td className="py-3 px-2.5 text-slate-500 whitespace-nowrap text-[11px]">
                           {new Date(ord.createdAt).toLocaleDateString("es-VE", {
                             day: "2-digit",
                             month: "short",
@@ -814,7 +814,7 @@ export default function AdminPedidosPage() {
                         </td>
 
                         {/* ARTÍCULOS */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <p className="font-bold text-slate-900 text-xs">
                             {totalUnidades} unds
                           </p>
@@ -824,7 +824,7 @@ export default function AdminPedidosPage() {
                         </td>
 
                         {/* TOTAL */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <p className="font-extrabold text-slate-900 text-sm">{formatUsd(ord.totalUsd)}</p>
                           <p className="text-[10px] text-slate-400">
                             {formatVes(ord.totalVes || calculateVesTotal(ord.totalUsd, ord.tasaBcv || bcvRate))}
@@ -832,7 +832,7 @@ export default function AdminPedidosPage() {
                         </td>
 
                         {/* ESTADO CON TEMPORIZADOR DE 2 MIN */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-2.5 whitespace-nowrap">
                           <div className="space-y-1">
                             <select
                               value={ord.estado}
@@ -879,35 +879,35 @@ export default function AdminPedidosPage() {
                         </td>
 
                         {/* HOJA DE ARMADO / PICKING STATUS */}
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3 px-2.5 text-center whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setSelectedOrderForPicking(ord)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs ${isAllPacked
+                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap ${isAllPacked
                               ? "bg-emerald-600 hover:bg-emerald-700 text-white"
                               : packedCount > 0
                                 ? "bg-amber-500 hover:bg-amber-600 text-white"
                                 : "bg-slate-900 hover:bg-emerald-800 text-white"
                               }`}
                           >
-                            <Package className="w-3.5 h-3.5" />
+                            <Package className="w-3.5 h-3.5 shrink-0" />
                             <span>
                               {isAllPacked
-                                ? "¡Listo para Enviar!"
+                                ? "Listo"
                                 : packedCount > 0
                                   ? `Armando (${packedCount}/${totalArticulosCount})`
-                                  : "📦 Armar Pedido"}
+                                  : "Armar Pedido"}
                             </span>
                           </button>
                         </td>
 
                         {/* ACCIONES */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
+                        <td className="py-3 px-2.5 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => setSelectedOrderForEditing(ord)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold transition-all text-xs cursor-pointer shadow-2xs"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold transition-all text-[11px] cursor-pointer shadow-2xs"
                               title="Editar datos, productos o pagos del pedido"
                             >
                               <Edit className="w-3.5 h-3.5 text-amber-700" />
@@ -917,11 +917,11 @@ export default function AdminPedidosPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedOrderForDeliveryNote(ord)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition-all text-xs cursor-pointer shadow-2xs"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition-all text-[11px] cursor-pointer shadow-2xs"
                               title="Generar e imprimir Nota de Entrega"
                             >
                               <FileText className="w-3.5 h-3.5 text-slate-600" />
-                              <span>Nota de Entrega</span>
+                              <span>Nota Entrega</span>
                             </button>
 
                             <a
