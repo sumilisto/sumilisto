@@ -110,7 +110,7 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
             </div>
 
             {/* Recuadro de Identificación del Documento */}
-            <div className={`w-full sm:w-64 p-3.5 rounded-xl border-2 text-right space-y-1 ${
+            <div className={`w-full sm:w-52 p-2.5 rounded-xl border-2 text-right space-y-0.5 shrink-0 ${
               order.conIva
                 ? "border-purple-800 bg-purple-50/60"
                 : "border-emerald-800 bg-emerald-50/60"
@@ -120,7 +120,7 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
               }`}>
                 {order.conIva ? "COMPROBANTE / FACTURA FISCAL" : "NOTA DE ENTREGA"}
               </span>
-              <p className={`text-xl font-black font-mono leading-none ${
+              <p className={`text-lg font-black font-mono leading-tight ${
                 order.conIva ? "text-purple-900" : "text-emerald-900"
               }`}>
                 {order.codigo}
@@ -132,15 +132,11 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
                 <p>
                   Hora: <strong className="text-slate-800 font-bold">{horaFormatted}</strong>
                 </p>
-                <p>
-                  Estado:{" "}
-                  <strong className="text-emerald-800 font-black uppercase">
-                    {order.estado}
-                  </strong>
-                </p>
-                <p className="text-[9px] text-slate-500">
-                  {order.conIva ? "Régimen Fiscal SENIAT (IVA 16%)" : "Nota de Entrega Comercial"}
-                </p>
+                {order.conIva && (
+                  <p className="text-[9px] text-purple-800 font-semibold">
+                    Régimen Fiscal SENIAT (IVA 16%)
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -279,27 +275,48 @@ export function DeliveryNoteModal({ order, onClose, bcvRate = 880.12 }: Delivery
 
             {/* Recuadro de Totales */}
             <div className="rounded-xl border-2 border-slate-300 bg-slate-50/70 p-4 space-y-2">
-              {order.conIva ? (
-                <>
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span>Base Imponible Gravable:</span>
-                    <span className="font-bold text-slate-800">
-                      {formatUsd(Math.round(((order.totalUsd || 0) / 1.16) * 100) / 100)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-purple-800 font-semibold">
-                    <span>IVA 16% (Débito Fiscal):</span>
-                    <span className="font-bold">
-                      +{formatUsd(order.debitoFiscalUsd || Math.max(0, Math.round(((order.totalUsd || 0) - (order.totalUsd || 0) / 1.16) * 100) / 100))}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <div className="flex items-center justify-between text-xs text-slate-600">
-                  <span>Subtotal Mercancía:</span>
-                  <span className="font-bold text-slate-800">{formatUsd(order.totalUsd)}</span>
-                </div>
-              )}
+              {(() => {
+                const deliveryUsd = Number(order.costoDeliveryUsd) || 0;
+                const subtotalMercancia = Math.max(
+                  0,
+                  Math.round(((order.totalUsd || 0) - deliveryUsd) * 100) / 100
+                );
+
+                return (
+                  <>
+                    {order.conIva ? (
+                      <>
+                        <div className="flex items-center justify-between text-xs text-slate-600">
+                          <span>Base Imponible Gravable:</span>
+                          <span className="font-bold text-slate-800">
+                            {formatUsd(Math.round((subtotalMercancia / 1.16) * 100) / 100)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-purple-800 font-semibold">
+                          <span>IVA 16% (Débito Fiscal):</span>
+                          <span className="font-bold">
+                            +{formatUsd(order.debitoFiscalUsd || Math.max(0, Math.round((subtotalMercancia - subtotalMercancia / 1.16) * 100) / 100))}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between text-xs text-slate-600">
+                        <span>Subtotal Mercancía:</span>
+                        <span className="font-bold text-slate-800">{formatUsd(subtotalMercancia)}</span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-slate-600">
+                      <span>Delivery:</span>
+                      {deliveryUsd > 0 ? (
+                        <span className="font-bold text-slate-800">+{formatUsd(deliveryUsd)}</span>
+                      ) : (
+                        <span className="font-black text-emerald-700">Delivery GRATIS</span>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
 
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Tasa Oficial BCV Aplicada:</span>
