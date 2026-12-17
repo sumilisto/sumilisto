@@ -38,6 +38,9 @@ export async function PUT(
     if (body.min_mayor !== undefined) updates.min_mayor = Math.max(1, Math.round(cleanNumber(body.min_mayor) || 1));
     if (body.precio_gran_mayor_usd !== undefined) updates.precio_gran_mayor_usd = cleanNumber(body.precio_gran_mayor_usd) ?? 0;
     if (body.min_gran_mayor !== undefined) updates.min_gran_mayor = Math.max(1, Math.round(cleanNumber(body.min_gran_mayor) || 1));
+    if (body.descuento_porcentaje !== undefined) {
+      updates.descuento_porcentaje = Math.max(0, Math.min(99, Math.round(cleanNumber(body.descuento_porcentaje) || 0)));
+    }
     if (body.stock !== undefined) updates.stock = Math.max(0, Math.round(cleanNumber(body.stock) || 0));
     if (body.activo !== undefined) updates.activo = Boolean(body.activo);
 

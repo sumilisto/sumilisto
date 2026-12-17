@@ -12,7 +12,7 @@ import { useCart } from "@/lib/cart/CartContext";
 import { useTheme } from "@/lib/theme/ThemeContext";
 import { Plus, Minus, AlertCircle } from "lucide-react";
 import { WhatsAppIcon } from "@/components/common/WhatsAppIcon";
-import { getNextWholesaleQuantity, getPrevWholesaleQuantity } from "@/lib/pricing/pricing";
+import { getNextWholesaleQuantity, getPrevWholesaleQuantity, applyDiscount } from "@/lib/pricing/pricing";
 import { getColorSwatch, isColorName } from "@/lib/utils/colorSwatches";
 
 interface ProductCardProps {
@@ -58,8 +58,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const currentSku = activeVariant.sku;
   const quantity = getItemQuantity(currentSku);
 
-  const priceMayor = activeVariant.precioMayorUsd ?? product.precioMayorUsd ?? 0;
-  const priceGranMayor = activeVariant.precioGranMayorUsd ?? product.precioGranMayorUsd ?? 0;
+  const rawPriceMayor = activeVariant.precioMayorUsd ?? product.precioMayorUsd ?? 0;
+  const rawPriceGranMayor = activeVariant.precioGranMayorUsd ?? product.precioGranMayorUsd ?? 0;
+  const discountPct = Math.max(0, Math.min(99, Math.round(Number(activeVariant.descuentoPorcentaje ?? product.descuentoPorcentaje ?? 0) || 0)));
+  const priceMayor = applyDiscount(rawPriceMayor, discountPct);
+  const priceGranMayor = applyDiscount(rawPriceGranMayor, discountPct);
   const minGranMayor = activeVariant.minGranMayor ?? product.minGranMayor ?? 0;
   const minMayor = activeVariant.minMayor ?? product.minMayor ?? 1;
 
@@ -167,6 +170,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Badge de estado superpuesto */}
         <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 items-start pointer-events-none">
           <Badge status={activeVariant.status} />
+          {discountPct > 0 && activeVariant.isAvailable && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black bg-rose-600 text-white shadow-sm">
+              -{discountPct}% OFF
+            </span>
+          )}
           {product.destacado && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand text-white shadow-sm">
               Destacado
@@ -325,7 +333,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <span className="text-[11.5px] sm:text-xs font-bold text-slate-600 block leading-tight">
                   Mayor: {minMayor} Und
                 </span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
+                <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap">
+                  {discountPct > 0 && rawPriceMayor > priceMayor && (
+                    <span className="text-xs font-semibold text-slate-400 line-through leading-tight">
+                      {formatUsd(rawPriceMayor)}
+                    </span>
+                  )}
                   <span
                     style={{ fontSize: mayorSize }}
                     className="text-lg sm:text-xl font-black text-brand leading-tight"
@@ -346,7 +359,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   <span className="text-[11.5px] sm:text-xs font-bold text-slate-800 leading-tight block mb-0.5">
                     Gran Mayor: {minGranMayor} Und
                   </span>
-                  <div className="flex items-baseline gap-1.5">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    {discountPct > 0 && rawPriceGranMayor > priceGranMayor && (
+                      <span className="text-xs font-semibold text-slate-400 line-through leading-tight">
+                        {formatUsd(rawPriceGranMayor)}
+                      </span>
+                    )}
                     <span
                       style={{ fontSize: granMayorSize }}
                       className="text-lg sm:text-xl font-black text-brand leading-tight"

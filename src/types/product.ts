@@ -21,6 +21,7 @@ export interface ProductVariant {
   minMayor: number;
   precioGranMayorUsd?: number;
   minGranMayor?: number;
+  descuentoPorcentaje?: number;
   stock: number;
   activo?: boolean;
   status: ProductStockStatus;
@@ -45,6 +46,7 @@ export interface Product {
   minMayor: number;               // Cantidad mínima para compra al mayor (def: 1)
   precioGranMayorUsd?: number;    // Precio con descuento por volumen
   minGranMayor?: number;          // Cantidad mínima para gran mayor
+  descuentoPorcentaje?: number;   // Porcentaje de descuento promocional (0-99)
   stock: number;
   activo: boolean;
   destacado?: boolean;

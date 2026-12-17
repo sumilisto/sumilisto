@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Product, ProductVariant } from "@/types/product";
 import { Badge } from "@/components/ui/Badge";
 import { formatUsd, formatVes, calculateVesTotal, normalizeWhatsAppPhone } from "@/lib/currency/format";
-import { resolveWholesaleLine, getNextWholesaleQuantity, getPrevWholesaleQuantity } from "@/lib/pricing/pricing";
+import { resolveWholesaleLine, getNextWholesaleQuantity, getPrevWholesaleQuantity, applyDiscount } from "@/lib/pricing/pricing";
 import { useCart } from "@/lib/cart/CartContext";
 import { useTheme } from "@/lib/theme/ThemeContext";
 import {
@@ -193,8 +193,8 @@ function ProductGallery({
                 onClick={() => onSelectIndex(idx)}
                 aria-label={`Ver item ${idx + 1}`}
                 className={`relative flex-shrink-0 w-16 h-16 sm:w-18 sm:h-18 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${isSelected
-                    ? "border-brand shadow-md scale-105 ring-2 ring-brand/20 opacity-100"
-                    : "border-slate-200 opacity-60 hover:opacity-100 bg-slate-100"
+                  ? "border-brand shadow-md scale-105 ring-2 ring-brand/20 opacity-100"
+                  : "border-slate-200 opacity-60 hover:opacity-100 bg-slate-100"
                   }`}
               >
                 {item.type === "photo" ? (
@@ -274,8 +274,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const activeVariant = variants.find((v) => v.sku === selectedSku) || variants[0];
   const minMayor = activeVariant.minMayor || 50;
   const minGranMayor = activeVariant.minGranMayor || 100;
-  const priceMayor = activeVariant.precioMayorUsd ?? 0;
-  const priceGranMayor = activeVariant.precioGranMayorUsd ?? 0;
+  const rawPriceMayor = activeVariant.precioMayorUsd ?? 0;
+  const rawPriceGranMayor = activeVariant.precioGranMayorUsd ?? 0;
+  const discountPct = Math.max(0, Math.min(99, Math.round(Number(activeVariant.descuentoPorcentaje ?? product.descuentoPorcentaje ?? 0) || 0)));
+  const priceMayor = applyDiscount(rawPriceMayor, discountPct);
+  const priceGranMayor = applyDiscount(rawPriceGranMayor, discountPct);
 
   // Índice de foto/video activa en la galería (inicia en 0 = Portada oficial del producto)
   const [activeMediaIdx, setActiveMediaIdx] = useState<number>(() => {
@@ -401,7 +404,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       if (document.referrer) {
         isInternalReferrer = new URL(document.referrer).origin === window.location.origin;
       }
-    } catch {}
+    } catch { }
     if (isInternalReferrer && window.history.length > 1) {
       router.back();
     } else {
@@ -575,8 +578,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                       type="button"
                       onClick={() => handleSelectVariant(v)}
                       className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border touch-target cursor-pointer ${isSelected
-                          ? "bg-brand text-white border-brand shadow-sm scale-105"
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-white"
+                        ? "bg-brand text-white border-brand shadow-sm scale-105"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-white"
                         }`}
                     >
                       {isColor && swatch && (
@@ -639,9 +642,19 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 <div className="text-sm font-black text-slate-900 uppercase">
                   MAYOR: {minMayor} unds
                 </div>
-                <div className="text-base font-bold text-brand mt-0.5">
-                  $ {priceMayor.toFixed(2).replace(".", ",")}
-                  <span className="text-xs font-medium text-slate-500 ml-2">
+                <div className="text-base font-bold text-brand mt-0.5 flex items-baseline gap-2 flex-wrap">
+                  {discountPct > 0 && rawPriceMayor > priceMayor && (
+                    <span className="text-xs font-semibold text-slate-400 line-through">
+                      $ {rawPriceMayor.toFixed(2).replace(".", ",")}
+                    </span>
+                  )}
+                  <span>$ {priceMayor.toFixed(2).replace(".", ",")}</span>
+                  {discountPct > 0 && (
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                      -{discountPct}% OFF
+                    </span>
+                  )}
+                  <span className="text-xs font-medium text-slate-500">
                     ({formatVes(calculateVesTotal(priceMayor, bcvRate))})
                   </span>
                 </div>
@@ -702,9 +715,19 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                       );
                     })()}
                   </div>
-                  <div className="text-base font-bold text-brand mt-0.5">
-                    $ {priceGranMayor.toFixed(2).replace(".", ",")}
-                    <span className="text-xs font-medium text-slate-500 ml-2">
+                  <div className="text-base font-bold text-brand mt-0.5 flex items-baseline gap-2 flex-wrap">
+                    {discountPct > 0 && rawPriceGranMayor > priceGranMayor && (
+                      <span className="text-xs font-semibold text-slate-400 line-through">
+                        $ {rawPriceGranMayor.toFixed(2).replace(".", ",")}
+                      </span>
+                    )}
+                    <span>$ {priceGranMayor.toFixed(2).replace(".", ",")}</span>
+                    {discountPct > 0 && (
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                        -{discountPct}% OFF
+                      </span>
+                    )}
+                    <span className="text-xs font-medium text-slate-500">
                       ({formatVes(calculateVesTotal(priceGranMayor, bcvRate))})
                     </span>
                   </div>
@@ -778,8 +801,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                   type="button"
                   onClick={handleAddToCart}
                   className={`flex-1 h-13 px-6 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.99] transition-all touch-target ${addedFeedback
-                      ? "bg-emerald-600 text-white"
-                      : "bg-brand hover:bg-brand-hover active:bg-brand-active text-white"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-brand hover:bg-brand-hover active:bg-brand-active text-white"
                     }`}
                 >
                   {addedFeedback ? (

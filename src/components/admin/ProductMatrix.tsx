@@ -241,6 +241,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
     factorGranMayor: "",
     precioMayorUsd: "",
     precioGranMayorUsd: "",
+    descuentoPorcentaje: 0,
     activo: true,
   });
 
@@ -726,6 +727,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
       factorGranMayor: initFactorGM,
       precioMayorUsd: finalPM > 0 ? finalPM.toFixed(2) : formatInputVal(variant.precioMayorUsd),
       precioGranMayorUsd: finalPGM > 0 ? finalPGM.toFixed(2) : formatInputVal(variant.precioGranMayorUsd),
+      descuentoPorcentaje: variant.descuentoPorcentaje || 0,
       activo: variant.activo !== false,
     });
   };
@@ -755,6 +757,7 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
         min_gran_mayor: mGM,
         precio_mayor_usd: pM !== null ? pM : 0,
         precio_gran_mayor_usd: pGM !== null ? pGM : 0,
+        descuento_porcentaje: Math.max(0, Math.min(99, Math.round(Number(variantEditForm.descuentoPorcentaje) || 0))),
         activo: variantEditForm.activo,
       };
 
@@ -2312,6 +2315,50 @@ export const ProductMatrix: React.FC<ProductMatrixProps> = ({
                     <span className={`w-2 h-2 rounded-full ${variantEditForm.activo ? "bg-emerald-300" : "bg-rose-500"}`} />
                     <span>{variantEditForm.activo ? "🟢 Publicado" : "🔴 Agotado"}</span>
                   </button>
+                </div>
+              </div>
+
+              {/* Descuento Promocional (%) */}
+              <div className="p-2.5 sm:p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-rose-900">
+                    🏷️ Descuento Promocional (%)
+                  </span>
+                  {variantEditForm.descuentoPorcentaje > 0 && (
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                      -{variantEditForm.descuentoPorcentaje}% OFF
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[0, 5, 10, 15, 20, 25, 30].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => setVariantEditForm({ ...variantEditForm, descuentoPorcentaje: pct })}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                        Number(variantEditForm.descuentoPorcentaje) === pct
+                          ? "bg-rose-600 text-white border-rose-700 shadow-2xs"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-rose-100"
+                      }`}
+                    >
+                      {pct === 0 ? "Sin desc." : `${pct}%`}
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={0}
+                    max={99}
+                    value={variantEditForm.descuentoPorcentaje}
+                    onChange={(e) =>
+                      setVariantEditForm({
+                        ...variantEditForm,
+                        descuentoPorcentaje: Math.max(0, Math.min(99, Math.round(Number(e.target.value) || 0))),
+                      })
+                    }
+                    className="w-14 h-7 px-2 text-center rounded-lg bg-white border border-rose-300 font-black text-xs text-rose-900"
+                    aria-label="Porcentaje de descuento"
+                  />
                 </div>
               </div>
 

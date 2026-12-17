@@ -32,6 +32,7 @@ export async function POST(request: NextRequest) {
       min_mayor: Number(body.min_mayor) || 1,
       precio_gran_mayor_usd: Number(body.precio_gran_mayor_usd) || 0,
       min_gran_mayor: Number(body.min_gran_mayor) || 5,
+      descuento_porcentaje: Math.max(0, Math.min(99, Math.round(Number(body.descuento_porcentaje) || 0))),
       stock: Number(body.stock) || 0,
       activo: body.activo ?? true,
     });

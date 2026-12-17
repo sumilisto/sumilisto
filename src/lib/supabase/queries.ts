@@ -174,6 +174,7 @@ export async function createVariant(variant: {
   min_mayor?: number;
   precio_gran_mayor_usd?: number;
   min_gran_mayor?: number;
+  descuento_porcentaje?: number;
   stock?: number;
   activo?: boolean;
 }) {
@@ -503,6 +504,7 @@ function mapDbToProduct(row: any, includeCosts: boolean = false): Product {
     minMayor: v.min_mayor || 100,
     precioGranMayorUsd: v.precio_gran_mayor_usd != null && v.precio_gran_mayor_usd !== "" ? Number(v.precio_gran_mayor_usd) : undefined,
     minGranMayor: v.min_gran_mayor || 500,
+    descuentoPorcentaje: v.descuento_porcentaje != null && v.descuento_porcentaje !== "" ? Number(v.descuento_porcentaje) : 0,
     stock: v.stock || 0,
     activo: v.activo !== false,
     status: v.activo ? "disponible" : "agotado",
@@ -563,6 +565,7 @@ function mapDbToProduct(row: any, includeCosts: boolean = false): Product {
     minMayor: primaryVariant?.minMayor || 100,
     precioGranMayorUsd: primaryVariant?.precioGranMayorUsd,
     minGranMayor: primaryVariant?.minGranMayor,
+    descuentoPorcentaje: primaryVariant?.descuentoPorcentaje || 0,
     stock: totalStock,
     activo: row.activo,
     destacado: row.destacado,

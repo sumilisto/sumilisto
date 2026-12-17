@@ -111,6 +111,13 @@ export interface WholesalePriceInput {
   minGranMayor?: number;
   precioGranMayorUsd?: number;
   costoGranMayorUsd?: number;
+  descuentoPorcentaje?: number;
+}
+
+export function applyDiscount(price: number, discountPct?: number): number {
+  const pct = Math.max(0, Math.min(99, Math.round(Number(discountPct) || 0)));
+  if (pct <= 0 || !Number.isFinite(price) || price <= 0) return price;
+  return Math.round(price * (1 - pct / 100) * 100) / 100;
 }
 
 export interface WholesaleLineResult {
@@ -147,7 +154,9 @@ export function resolveWholesaleLine(
 
   const tarifa: "mayor" | "gran_mayor" = qualifiesGranMayor ? "gran_mayor" : "mayor";
   const unidadesPorPaquete = qualifiesGranMayor ? minGranMayor : minMayor;
-  const precioPaquete = qualifiesGranMayor ? precioGranMayor : precioMayor;
+  const rawPrecioPaquete = qualifiesGranMayor ? precioGranMayor : precioMayor;
+  const descuentoPct = variant?.descuentoPorcentaje ?? product?.descuentoPorcentaje ?? 0;
+  const precioPaquete = applyDiscount(rawPrecioPaquete, descuentoPct);
 
   const costoMayor = variant?.costoMayorUsd || product?.costoMayorUsd || precioMayor * 0.75;
   const costoGranMayor =
