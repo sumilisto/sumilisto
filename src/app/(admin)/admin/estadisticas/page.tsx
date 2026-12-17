@@ -106,14 +106,14 @@ export default function AdminEstadisticasPage() {
   const [passwordInput, setPasswordInput] = useState("");
   const [authError, setAuthError] = useState("");
 
-  const [range, setRange] = useState<"hoy" | "ayer" | "7d" | "30d" | "todo">("7d");
+  const [range, setRange] = useState<"hoy" | "ayer" | "7d" | "30d" | "todo">("hoy");
   const [trafficFilter, setTrafficFilter] = useState<"humanos" | "todos">("humanos");
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
-  const [bottomTab, setBottomTab] = useState<"ranking" | "visitantes">("ranking");
+  const [bottomTab, setBottomTab] = useState<"ranking" | "visitantes">("visitantes");
   const [liveViewMode, setLiveViewMode] = useState<"unicos" | "eventos">("unicos");
   const [timelineMetric, setTimelineMetric] = useState<"visitantesUnicos" | "visitas">("visitantesUnicos");
   const [expandedVisitorId, setExpandedVisitorId] = useState<string | null>(null);
@@ -1121,28 +1121,6 @@ export default function AdminEstadisticasPage() {
           <div className="inline-flex p-1 rounded-2xl bg-slate-100 border border-slate-200/80 gap-1 flex-wrap sm:flex-nowrap">
             <button
               type="button"
-              onClick={() => setBottomTab("ranking")}
-              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                bottomTab === "ranking"
-                  ? "bg-white text-brand shadow-xs font-black border border-slate-200/60"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
-              }`}
-            >
-              <Package className="w-4 h-4 text-brand" />
-              <span>Ranking de Productos Más Vistos y Consultados</span>
-              <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  bottomTab === "ranking"
-                    ? "bg-purple-100 text-purple-900"
-                    : "bg-slate-200 text-slate-700"
-                }`}
-              >
-                {data?.topProductos?.length ?? 0}
-              </span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setBottomTab("visitantes")}
               className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
                 bottomTab === "visitantes"
@@ -1161,6 +1139,28 @@ export default function AdminEstadisticasPage() {
                 }`}
               >
                 {data?.resumen.activosAhora ?? 0} en línea
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setBottomTab("ranking")}
+              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                bottomTab === "ranking"
+                  ? "bg-white text-brand shadow-xs font-black border border-slate-200/60"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+              }`}
+            >
+              <Package className="w-4 h-4 text-brand" />
+              <span>Ranking de Productos Más Vistos y Consultados</span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  bottomTab === "ranking"
+                    ? "bg-purple-100 text-purple-900"
+                    : "bg-slate-200 text-slate-700"
+                }`}
+              >
+                {data?.topProductos?.length ?? 0}
               </span>
             </button>
           </div>

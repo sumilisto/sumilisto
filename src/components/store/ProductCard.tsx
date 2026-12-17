@@ -75,6 +75,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     const seen = new Set<string>();
     const list: ProductVariant[] = [];
     for (const v of product.variantes) {
+      if (!v.isAvailable) continue;
       const color = (v.color || "").trim();
       if (!color) continue;
       const key = color.toLowerCase();

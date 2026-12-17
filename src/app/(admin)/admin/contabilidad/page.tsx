@@ -65,6 +65,10 @@ export default function AdminContabilidadPage() {
   const [tipoMovimientoFilter, setTipoMovimientoFilter] = useState<"todos" | "haber" | "debe" | "pendientes">("todos");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedRange, setSelectedRange] = useState<"mes" | "todo">("mes");
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
 
   // Estado de Gastos y Tesorería USDT
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -141,16 +145,30 @@ export default function AdminContabilidadPage() {
     return () => clearInterval(autoSyncInterval);
   }, [isAuthenticated]);
 
+  const [selectedYear, selectedMonthIdx] = useMemo(() => {
+    const [y, m] = selectedMonthKey.split("-").map(Number);
+    const now = new Date();
+    return [y || now.getFullYear(), (m ? m - 1 : now.getMonth())];
+  }, [selectedMonthKey]);
+
+  const monthOptions = useMemo(() => {
+    const MONTH_NAMES = [
+      "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+      "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+    ];
+    const currentYear = new Date().getFullYear();
+    return MONTH_NAMES.map((label, idx) => ({
+      key: `${currentYear}-${String(idx + 1).padStart(2, "0")}`,
+      label: `${label} ${currentYear}`,
+    }));
+  }, []);
+
   // Filtrado de pedidos por período y búsqueda
   const filteredOrders = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
     return orders.filter((ord) => {
       if (selectedRange === "mes") {
         const ordDate = new Date(ord.createdAt);
-        if (ordDate.getMonth() !== currentMonth || ordDate.getFullYear() !== currentYear) {
+        if (ordDate.getMonth() !== selectedMonthIdx || ordDate.getFullYear() !== selectedYear) {
           return false;
         }
       }
@@ -164,18 +182,14 @@ export default function AdminContabilidadPage() {
       }
       return true;
     });
-  }, [orders, selectedRange, searchTerm]);
+  }, [orders, selectedRange, selectedMonthIdx, selectedYear, searchTerm]);
 
   // Filtrado de gastos por período y búsqueda
   const filteredExpenses = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
     return expenses.filter((e) => {
       if (selectedRange === "mes" && e.fecha) {
         const d = new Date(e.fecha + "T00:00:00");
-        if (d.getMonth() !== currentMonth || d.getFullYear() !== currentYear) {
+        if (d.getMonth() !== selectedMonthIdx || d.getFullYear() !== selectedYear) {
           return false;
         }
       }
@@ -187,20 +201,17 @@ export default function AdminContabilidadPage() {
       }
       return true;
     });
-  }, [expenses, selectedRange, searchTerm]);
+  }, [expenses, selectedRange, selectedMonthIdx, selectedYear, searchTerm]);
 
   // Transacciones USDT filtradas
   const filteredUsdtTransactions = useMemo(() => {
     if (selectedRange === "todo") return usdtTransactions;
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
     return usdtTransactions.filter((t) => {
       if (!t.fecha) return true;
       const d = new Date(t.fecha + "T00:00:00");
-      return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+      return d.getMonth() === selectedMonthIdx && d.getFullYear() === selectedYear;
     });
-  }, [usdtTransactions, selectedRange]);
+  }, [usdtTransactions, selectedRange, selectedMonthIdx, selectedYear]);
 
   // Pedidos pendientes por cobrar
   const pedidosPendientes = useMemo(() => {
@@ -453,15 +464,30 @@ export default function AdminContabilidadPage() {
 
           <div className="flex items-center gap-2.5 flex-wrap">
             {/* Selector de Período */}
-            <div className="bg-white border border-slate-200 rounded-xl p-1 flex items-center text-xs font-bold shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setSelectedRange("mes")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${selectedRange === "mes" ? "bg-emerald-800 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-                  }`}
-              >
-                Este Mes
-              </button>
+            <div className="bg-white border border-slate-200 rounded-xl p-1 flex items-center gap-1 text-xs font-bold shadow-2xs">
+              {selectedRange === "mes" && (
+                <select
+                  value={selectedMonthKey}
+                  onChange={(e) => setSelectedMonthKey(e.target.value)}
+                  aria-label="Seleccionar mes"
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white font-bold cursor-pointer outline-none"
+                >
+                  {monthOptions.map((m) => (
+                    <option key={m.key} value={m.key} className="bg-white text-slate-900">
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {selectedRange === "todo" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedRange("mes")}
+                  className="px-3 py-1.5 rounded-lg transition-all cursor-pointer text-slate-600 hover:text-slate-900"
+                >
+                  Por Mes
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedRange("todo")}
@@ -542,8 +568,8 @@ export default function AdminContabilidadPage() {
           {/* 3. SALDO NETO (Balance en Caja) */}
           <div
             className={`p-5 rounded-2xl border shadow-2xs relative overflow-hidden ${totales.saldoNeto >= 0
-                ? "bg-slate-900 border-slate-800 text-white"
-                : "bg-rose-950 border-rose-900 text-white"
+              ? "bg-slate-900 border-slate-800 text-white"
+              : "bg-rose-950 border-rose-900 text-white"
               }`}
           >
             <div className="flex items-center justify-between text-slate-300 mb-2">
@@ -636,8 +662,8 @@ export default function AdminContabilidadPage() {
                 setTipoMovimientoFilter("todos");
               }}
               className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-2 transition-all cursor-pointer ${activeTab === "debe_haber"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
                 }`}
             >
               <FileText className="w-4 h-4 text-emerald-400" />
@@ -651,8 +677,8 @@ export default function AdminContabilidadPage() {
               type="button"
               onClick={() => setActiveTab("usdt")}
               className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-2 transition-all cursor-pointer ${activeTab === "usdt"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200"
                 }`}
             >
               <Coins className="w-4 h-4 text-amber-400" />
@@ -682,8 +708,8 @@ export default function AdminContabilidadPage() {
                 type="button"
                 onClick={() => setTipoMovimientoFilter("todos")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${tipoMovimientoFilter === "todos"
-                    ? "bg-slate-800 text-white shadow-xs"
-                    : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                  ? "bg-slate-800 text-white shadow-xs"
+                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                   }`}
               >
                 Todos ({movimientos.length})
@@ -693,8 +719,8 @@ export default function AdminContabilidadPage() {
                 type="button"
                 onClick={() => setTipoMovimientoFilter("haber")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${tipoMovimientoFilter === "haber"
-                    ? "bg-emerald-700 text-white shadow-xs"
-                    : "bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-50"
+                  ? "bg-emerald-700 text-white shadow-xs"
+                  : "bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-50"
                   }`}
               >
                 🟢 Solo Haber / Ingresos ({totales.haberCount} · +{formatUsd(totales.totalHaber)})
@@ -704,8 +730,8 @@ export default function AdminContabilidadPage() {
                 type="button"
                 onClick={() => setTipoMovimientoFilter("debe")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${tipoMovimientoFilter === "debe"
-                    ? "bg-rose-700 text-white shadow-xs"
-                    : "bg-white text-rose-800 border border-rose-200 hover:bg-rose-50"
+                  ? "bg-rose-700 text-white shadow-xs"
+                  : "bg-white text-rose-800 border border-rose-200 hover:bg-rose-50"
                   }`}
               >
                 🔴 Solo Debe / Egresos ({totales.debeCount} · -{formatUsd(totales.totalDebe)})
@@ -716,8 +742,8 @@ export default function AdminContabilidadPage() {
                   type="button"
                   onClick={() => setTipoMovimientoFilter("pendientes")}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${tipoMovimientoFilter === "pendientes"
-                      ? "bg-amber-600 text-white shadow-xs"
-                      : "bg-white text-amber-800 border border-amber-200 hover:bg-amber-50"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "bg-white text-amber-800 border border-amber-200 hover:bg-amber-50"
                     }`}
                 >
                   ⏳ Pendientes por Cobrar ({pedidosPendientes.length} · {formatUsd(totalPendientesUsd)})
@@ -997,8 +1023,8 @@ export default function AdminContabilidadPage() {
                     type="button"
                     onClick={() => setPaymentEditTipo("bolivares")}
                     className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${paymentEditTipo === "bolivares"
-                        ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                       }`}
                   >
                     <span>🇻🇪 Bolívares</span>
@@ -1009,8 +1035,8 @@ export default function AdminContabilidadPage() {
                     type="button"
                     onClick={() => setPaymentEditTipo("dolares_efectivo")}
                     className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${paymentEditTipo === "dolares_efectivo"
-                        ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                       }`}
                   >
                     <span>💵 $ Efectivo</span>
@@ -1021,8 +1047,8 @@ export default function AdminContabilidadPage() {
                     type="button"
                     onClick={() => setPaymentEditTipo("usdt")}
                     className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${paymentEditTipo === "usdt"
-                        ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs font-black"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs font-black"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                       }`}
                   >
                     <span>🪙 USDT</span>
