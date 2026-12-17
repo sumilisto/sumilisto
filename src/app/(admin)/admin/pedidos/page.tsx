@@ -722,7 +722,36 @@ export default function AdminPedidosPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                   {filteredOrders.map((ord) => {
-                    const whatsappChatUrl = `https://wa.me/${normalizeWhatsAppPhone(ord.clienteTelefono)}`;
+                    const tasaOrd = ord.tasaBcv || bcvRate || 880.12;
+                    const totalVesOrd = ord.totalVes || calculateVesTotal(ord.totalUsd, tasaOrd);
+                    const deliveryUsd = Number(ord.costoDeliveryUsd) || 0;
+                    const tasaStr = tasaOrd.toLocaleString("es-VE", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    });
+
+                    let waMsg = `_*SUMILISTO*_\n`;
+                    waMsg += `Resumen de su pedido *${ord.codigo}*\n\n`;
+                    waMsg += `Cliente: _*${ord.clienteNombre}*_\n`;
+                    waMsg += `Teléfono: ${ord.clienteTelefono}\n`;
+                    if (ord.zonaEntrega) waMsg += `Zona: ${ord.zonaEntrega}\n`;
+                    if (ord.direccion) waMsg += `Dirección: ${ord.direccion}\n`;
+                    if (ord.metodoPago) waMsg += `Método de Pago: ${ord.metodoPago}\n`;
+                    if (ord.referenciaPago) waMsg += `Referencia de Pago: *${ord.referenciaPago}*\n`;
+                    if (ord.notas) waMsg += `Observaciones: ${ord.notas}\n`;
+                    waMsg += `\nDETALLES DE ARTÍCULOS:\n`;
+                    (ord.items || []).forEach((it, idx) => {
+                      const tarifaDesc = it.tarifa === "gran_mayor" ? "Gran Mayor" : "Mayor";
+                      const pres = it.presentacion ? ` (${it.presentacion})` : it.color ? ` (${it.color})` : "";
+                      waMsg += `${idx + 1}. ${it.nombre}${pres} - _*${it.cantidad} unds (${tarifaDesc}) = ${formatUsd(it.subtotalUsd)}*_\n`;
+                    });
+                    waMsg += deliveryUsd > 0
+                      ? `\nDelivery: _*${formatUsd(deliveryUsd)}*_\n`
+                      : `\nDelivery: *GRATIS*\n`;
+                    waMsg += `\nTotal a pagar (BCV ${tasaStr}): _*${formatUsd(ord.totalUsd)} = ${formatVes(totalVesOrd)}*_\n\n`;
+                    waMsg += `_Gracias por preferir a *Sumilisto* para tus suministros mayoristas._`;
+
+                    const whatsappChatUrl = `https://wa.me/${normalizeWhatsAppPhone(ord.clienteTelefono)}?text=${encodeURIComponent(waMsg)}`;
 
                     // Temporizador de 2 minutos para pedidos cancelados
                     const isCancelled = ord.estado === "cancelado";
@@ -928,8 +957,13 @@ export default function AdminPedidosPage() {
                               href={whatsappChatUrl}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() => {
+                                try {
+                                  navigator.clipboard?.writeText(waMsg);
+                                } catch {}
+                              }}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold transition-all text-xs"
-                              title="Abrir chat de WhatsApp con el cliente"
+                              title="Abrir WhatsApp con el resumen actualizado del pedido (y copiar al portapapeles)"
                             >
                               <WhatsAppIcon className="w-3.5 h-3.5" />
                               <span>WhatsApp</span>
